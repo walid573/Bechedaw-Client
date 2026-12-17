@@ -1,0 +1,72 @@
+"use client"
+
+import * as React from "react"
+import Image from "next/image"
+import Link from "next/link"
+import { Heart } from "lucide-react"
+import type { Listing } from "@/lib/types"
+import { formatPrice } from "@/lib/data/listings"
+import { cn } from "@/lib/utils"
+
+interface ListingCardProps {
+  listing: Listing
+}
+
+export function ListingCard({ listing }: ListingCardProps) {
+  const [isSaved, setIsSaved] = React.useState(false)
+
+  return (
+    <article className="group relative overflow-hidden rounded-xl border border-charcoal/5 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+      <Link
+        href={`/listing/${listing.id}`}
+        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-burgundy"
+        aria-label={`View ${listing.title}`}
+      >
+        <div className="relative aspect-4/3 overflow-hidden bg-warm-ivory">
+          <Image
+            src={listing.image}
+            alt={listing.imageAlt}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+          />
+        </div>
+
+        <div className="px-3.5 pb-4 pt-3">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-charcoal/45">
+            {listing.category}
+          </p>
+          <h3 className="mt-1 truncate text-xs font-semibold text-charcoal transition-colors group-hover:text-burgundy">
+            {listing.title}
+          </h3>
+          <p className="mt-2 text-sm font-bold text-burgundy">
+            {formatPrice(listing.price, listing.currency)}
+          </p>
+          <p className="mt-1 text-[10px] text-charcoal/45">
+            {listing.condition} <span className="mx-1">&middot;</span>{" "}
+            {listing.location}
+          </p>
+        </div>
+      </Link>
+
+      {/* Save / wishlist button */}
+      <button
+        type="button"
+        onClick={() => setIsSaved((saved) => !saved)}
+        className={cn(
+          "absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-1",
+          isSaved
+            ? "text-burgundy"
+            : "text-charcoal/45 hover:text-burgundy"
+        )}
+        aria-label={isSaved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`}
+        aria-pressed={isSaved}
+      >
+        <Heart
+          className={cn("size-3.5", isSaved && "fill-current")}
+          aria-hidden="true"
+        />
+      </button>
+    </article>
+  )
+}

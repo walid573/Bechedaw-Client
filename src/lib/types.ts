@@ -7,3 +7,26 @@ export interface Category {
   imageAlt: string
   listingCount: number
 }
+
+/** Shape of a listing record. Mirrors the future database table. */
+export interface Listing {
+  id: string
+  title: string
+  category: string
+  price: number
+  currency: string
+  condition: "Like New" | "Good" | "Used"
+  location: string
+  image: string
+  imageAlt: string
+}
+
+/** Shape of a "how it works" step. */
+export interface HowItWorksStep {
+  number: string
+  label: string
+  title: string
+  description: string
+  image: string
+  imageAlt: string
+}

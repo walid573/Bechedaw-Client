@@ -1,0 +1,56 @@
+import Link from "next/link"
+import { ArrowRight } from "lucide-react"
+import { ListingCard } from "@/components/listing-card"
+import type { Listing } from "@/lib/types"
+
+interface ListingsSectionProps {
+  listings: Listing[]
+}
+
+export function ListingsSection({ listings }: ListingsSectionProps) {
+  return (
+    <section
+      id="listings"
+      className="w-full bg-warm-ivory"
+      aria-labelledby="listings-heading"
+    >
+      <div className="container-custom py-16 sm:py-20 lg:py-24">
+        {/* Header */}
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center rounded-full border border-burgundy/15 bg-burgundy/5 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-burgundy">
+              Curated for you
+            </span>
+            <h2
+              id="listings-heading"
+              className="mt-3 text-2xl font-bold tracking-tight text-charcoal sm:text-3xl"
+            >
+              Good finds, waiting for you.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-charcoal/55">
+              Explore pre-loved products picked for their value, quality and
+              character.
+            </p>
+          </div>
+          <Link
+            href="/browse"
+            className="group inline-flex shrink-0 items-center gap-1.5 self-start text-xs font-medium text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 sm:self-auto"
+          >
+            View all listings
+            <ArrowRight
+              className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
+        </div>
+
+        {/* Listings Grid */}
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+          {listings.map((listing) => (
+            <ListingCard key={listing.id} listing={listing} />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
