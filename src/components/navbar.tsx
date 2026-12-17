@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/browse", label: "Browse" },
-  { href: "/categories", label: "Categories" },
+  { href: "/#categories", label: "Categories" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/about", label: "About" },
 ] as const
@@ -38,19 +38,35 @@ export function Navbar() {
 
           {/* Desktop navigation */}
           <div className="hidden items-center gap-4 md:flex lg:gap-5">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={pathname === item.href ? "page" : undefined}
-                className={cn(
-                  "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy",
-                  pathname === item.href && "text-burgundy"
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navItems.map((item) => {
+              const isHashLink = item.href.startsWith("/#") || item.href.startsWith("#")
+              if (isHashLink) {
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy"
+                    )}
+                  >
+                    {item.label}
+                  </a>
+                )
+              }
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                  className={cn(
+                    "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy",
+                    pathname === item.href && "text-burgundy"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
           </div>
 
           {/* Search and actions */}
