@@ -4,7 +4,6 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Menu, X, Search, Plus } from "lucide-react"
-import { Logo } from "@/components/logo"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -24,21 +23,29 @@ export function Navbar() {
       role="banner"
     >
       <nav className="container-custom" aria-label="Main navigation">
-        <div className="flex h-14 items-center gap-3">
-          {/* Left side — equal width so the center stays truly centered */}
-          <div className="flex flex-1 items-center">
-            <Logo />
-          </div>
+        <div className="flex h-[60px] items-center justify-between gap-4">
+          <Link href="/" className="flex shrink-0 items-center gap-[7px]" aria-label="Bechedaw home">
+            <svg width="27" height="27" viewBox="0 0 27 27" aria-hidden="true">
+              <rect className="fill-burgundy" width="27" height="27" rx="7" />
+              <path
+                fill="#fff4ef"
+                d="M9 8.5h6c2 0 3.2 1.3 3.2 3 0 1.1-.4 1.9-1.2 2.5 1.1.6 1.6 1.6 1.6 2.8 0 1.9-1.5 3.2-3.4 3.2H9z"
+              />
+              <circle cx="19" cy="7.8" r="2.5" fill="#e8a18c" />
+            </svg>
+            <span className="text-[15px] font-bold leading-none tracking-tight text-burgundy">Bechedaw</span>
+          </Link>
 
-          {/* Desktop Navigation — centered on the page */}
-          <div className="hidden items-center gap-5 md:flex lg:gap-7">
+          {/* Desktop navigation */}
+          <div className="hidden items-center gap-4 md:flex lg:gap-5">
             {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
                 className={cn(
-                  "nav-link whitespace-nowrap",
-                  pathname === item.href && "nav-link-active"
+                  "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy",
+                  pathname === item.href && "text-burgundy"
                 )}
               >
                 {item.label}
@@ -46,19 +53,19 @@ export function Navbar() {
             ))}
           </div>
 
-          {/* Right side — equal width, search + auth aligned right */}
-          <div className="hidden flex-1 items-center justify-end gap-3 md:flex lg:gap-4">
+          {/* Search and actions */}
+          <div className="hidden items-center gap-3.5 md:flex">
             <form
               role="search"
               action="/browse"
               method="get"
-              className="relative w-28 lg:w-36 xl:w-44"
+              className="relative hidden w-36 lg:block xl:w-[213px]"
             >
               <label htmlFor="nav-search" className="sr-only">
                 Search products
               </label>
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-burgundy/50"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-3 -translate-y-1/2 text-charcoal/60"
                 aria-hidden="true"
               />
               <input
@@ -67,26 +74,29 @@ export function Navbar() {
                 type="search"
                 placeholder="Search products..."
                 autoComplete="off"
-                className="h-9 w-full rounded-full border border-burgundy/10 bg-warm-ivory pl-9 pr-3 text-xs text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/30 focus:bg-white focus:ring-2 focus:ring-burgundy/10"
+                className="h-6 w-full rounded-full border border-burgundy/10 bg-warm-ivory pl-8 pr-3 text-[11px] text-charcoal outline-none transition-colors placeholder:text-charcoal/60 focus:border-burgundy/30 focus:bg-white focus:ring-2 focus:ring-burgundy/10"
               />
             </form>
 
-            <Link href="/signin" className="nav-link whitespace-nowrap">
+            <Link
+              href="/signin"
+              className="whitespace-nowrap text-[13px] font-medium text-charcoal/70 transition-colors hover:text-burgundy"
+            >
               Sign In
             </Link>
             <Link
               href="/sell"
-              className="btn-primary h-9 gap-1.5 px-4 text-xs shadow-sm"
+              className="inline-flex h-[30px] w-[70px] items-center justify-center gap-1.5 bg-burgundy text-[13px] font-bold text-white transition-colors hover:bg-burgundy/90"
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <Plus className="size-3.5" strokeWidth={3} aria-hidden="true" />
               Sell
             </Link>
           </div>
 
-          {/* Mobile Menu Trigger */}
+          {/* Mobile menu trigger */}
           <button
             type="button"
-            className="ml-auto inline-flex items-center justify-center rounded-md p-2 text-charcoal transition-colors hover:bg-charcoal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy md:hidden"
+            className="inline-flex items-center justify-center rounded-md p-2 text-charcoal transition-colors hover:bg-charcoal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy md:hidden"
             onClick={() => setIsMobileMenuOpen((open) => !open)}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-menu"
@@ -100,14 +110,12 @@ export function Navbar() {
           </button>
         </div>
 
-        {/* Mobile Navigation Panel */}
+        {/* Mobile navigation panel */}
         <div
           id="mobile-menu"
           className={cn(
             "md:hidden overflow-hidden transition-all duration-200 ease-out",
-            isMobileMenuOpen
-              ? "max-h-96 opacity-100 pb-5"
-              : "max-h-0 opacity-0"
+            isMobileMenuOpen ? "max-h-96 opacity-100 pb-5" : "invisible max-h-0 opacity-0"
           )}
           role="navigation"
           aria-label="Mobile navigation"
@@ -127,7 +135,6 @@ export function Navbar() {
               </Link>
             ))}
 
-            {/* Easy-access search on mobile */}
             <div className="pt-2">
               <form role="search" className="relative" action="/browse" method="get">
                 <label htmlFor="mobile-search" className="sr-only">

@@ -1,4 +1,4 @@
-import { Hero } from "@/components/hero"
+
 import { CategorySection } from "@/components/category-section"
 import { ListingsSection } from "@/components/listings-section"
 import { HowItWorksSection } from "@/components/how-it-works-section"
@@ -7,6 +7,8 @@ import { StartSellingSection } from "@/components/start-selling-section"
 import { Footer } from "@/components/footer"
 import { getCategories } from "@/lib/data/categories"
 import { getListings } from "@/lib/data/listings"
+import { HeroSection } from "@/components/hero"
+
 
 export default async function Home() {
   const [categories, listings] = await Promise.all([
@@ -16,7 +18,7 @@ export default async function Home() {
 
   return (
     <>
-      <Hero />
+      <HeroSection />
       <CategorySection categories={categories} />
       <ListingsSection listings={listings} />
       <HowItWorksSection />
