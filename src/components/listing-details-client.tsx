@@ -1,0 +1,208 @@
+"use client"
+
+import * as React from "react"
+import Image from "next/image"
+import { Heart, MapPin, Clock, ShieldAlert, ArrowRight } from "lucide-react"
+import type { Listing } from "@/lib/types"
+import { formatPrice } from "@/lib/data/listings"
+import { cn } from "@/lib/utils"
+
+interface ListingDetailsClientProps {
+  listing: Listing
+}
+
+export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
+  const [isSaved, setIsSaved] = React.useState(false)
+  const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
+
+  const galleryImages = [
+    listing.image,
+    "/listing-phone.jpg",
+    "/listing-headphones.jpg",
+    "/listing-camera.jpg",
+    "/listing-desk.jpg",
+  ]
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Left Column — Gallery & Details Sections */}
+      <div className="lg:col-span-7 flex flex-col gap-6">
+        {/* Main Image Container */}
+        <div className="relative aspect-4/3 w-full overflow-hidden rounded-2xl bg-white border border-charcoal/10 shadow-sm">
+          <Image
+            src={galleryImages[selectedImageIndex]}
+            alt={listing.imageAlt}
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 60vw"
+            className="object-cover transition-all duration-300"
+          />
+          <button
+            type="button"
+            onClick={() => setIsSaved((s) => !s)}
+            className={cn(
+              "absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors hover:text-burgundy",
+              isSaved ? "text-burgundy" : "text-charcoal/60"
+            )}
+            aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+          >
+            <Heart className={cn("size-4", isSaved && "fill-current")} />
+          </button>
+          <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+            {selectedImageIndex + 1} / 5
+          </div>
+        </div>
+
+        {/* Thumbnail Row */}
+        <div className="grid grid-cols-5 gap-3">
+          {galleryImages.map((img, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setSelectedImageIndex(idx)}
+              className={cn(
+                "relative aspect-4/3 overflow-hidden rounded-lg border bg-white transition-all",
+                selectedImageIndex === idx ? "border-burgundy ring-2 ring-burgundy/20" : "border-charcoal/10 hover:border-burgundy/40 opacity-75 hover:opacity-100"
+              )}
+            >
+              <Image src={img} alt={`Thumbnail ${idx + 1}`} fill sizes="120px" className="object-cover" />
+            </button>
+          ))}
+        </div>
+
+        {/* About this product */}
+        <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
+          <h2 className="text-base font-bold text-charcoal mb-3">About this product</h2>
+          <p className="text-sm leading-relaxed text-charcoal/70">
+            {listing.title} with full storage and pristine performance. The device is in very good condition and has been carefully used. It is suitable for everyday photography, communication, entertainment, and productivity.
+          </p>
+          <button type="button" className="mt-3 text-xs font-semibold text-burgundy hover:underline">
+            Read More
+          </button>
+        </div>
+
+        {/* Product Details Table */}
+        <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
+          <h2 className="text-base font-bold text-charcoal mb-4">Product Details</h2>
+          <div className="divide-y divide-charcoal/10 text-sm">
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Brand</span>
+              <span className="text-charcoal font-semibold">Apple</span>
+            </div>
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Model</span>
+              <span className="text-charcoal font-semibold">iPhone 13</span>
+            </div>
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Storage</span>
+              <span className="text-charcoal font-semibold">128GB</span>
+            </div>
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Condition</span>
+              <span className="text-charcoal font-semibold">{listing.condition}</span>
+            </div>
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Category</span>
+              <span className="text-charcoal font-semibold">{listing.category}</span>
+            </div>
+            <div className="flex py-3 justify-between">
+              <span className="text-charcoal/50 font-medium">Location</span>
+              <span className="text-charcoal font-semibold">{listing.location}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column — Pricing, Actions, Seller & Reminder */}
+      <div className="lg:col-span-5 flex flex-col gap-6">
+        {/* Main Buy Card */}
+        <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-charcoal/45">
+              {listing.category}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Available
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-charcoal mb-4">
+            {listing.title}
+          </h1>
+
+          <div className="flex items-baseline gap-3 mb-6">
+            <span className="text-3xl sm:text-4xl font-extrabold text-burgundy">
+              {formatPrice(listing.price, listing.currency)}
+            </span>
+            <span className="inline-flex items-center rounded-md bg-burgundy/5 px-2.5 py-1 text-xs font-semibold text-burgundy border border-burgundy/15">
+              {listing.condition}
+            </span>
+          </div>
+
+          <div className="space-y-2.5 text-xs text-charcoal/60 mb-6 pb-6 border-b border-charcoal/10">
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 text-burgundy shrink-0" />
+              <span>{listing.location}, Bangladesh</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="size-4 text-burgundy shrink-0" />
+              <span>Recently Listed</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <button
+              type="button"
+              className="w-full flex items-center justify-center gap-2 py-3.5 bg-burgundy text-white font-semibold rounded-xl hover:bg-burgundy/90 transition-colors shadow-sm"
+              onClick={() => alert("Proceeding to secure checkout")}
+            >
+              Buy Now <ArrowRight className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsSaved((s) => !s)}
+              className="w-full flex items-center justify-center gap-2 py-3.5 border border-charcoal/15 bg-white text-charcoal font-semibold rounded-xl hover:bg-charcoal/5 transition-colors"
+            >
+              Add to Wishlist <Heart className={cn("size-4", isSaved && "fill-current text-burgundy")} />
+            </button>
+          </div>
+        </div>
+
+        {/* Listed By Seller Card */}
+        <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-7 shadow-sm">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-charcoal/40 block mb-3">
+            Listed By
+          </span>
+          <div className="flex items-center gap-4 mb-4">
+            <div className="relative size-12 rounded-full overflow-hidden bg-burgundy/10 shrink-0">
+              <Image src="/hero-lifestyle.jpg" alt="Rahim Ahmed" fill className="object-cover" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-charcoal">Rahim Ahmed</h3>
+              <p className="text-xs text-charcoal/55">Individual Seller &middot; {listing.location} &middot; Member since 2025</p>
+            </div>
+          </div>
+          <button type="button" className="text-xs font-semibold text-burgundy hover:underline">
+            View Seller Profile →
+          </button>
+        </div>
+
+        {/* Quick Reminder Box */}
+        <div className="rounded-2xl border border-burgundy/15 bg-burgundy/5 p-6 sm:p-7">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="size-5 text-burgundy shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-xs font-bold text-burgundy uppercase tracking-wider mb-1">
+                A quick reminder
+              </h4>
+              <p className="text-xs leading-relaxed text-charcoal/70">
+                Review the product details and condition carefully before completing your purchase. Meet in a safe public place for local pickups.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

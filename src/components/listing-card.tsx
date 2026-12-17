@@ -9,7 +9,7 @@ import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
 
 interface ListingCardProps {
-  listing: Listing
+  listing: Listing & { tags?: string[] }
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
@@ -35,6 +35,11 @@ export function ListingCard({ listing }: ListingCardProps) {
         <div className="px-3.5 pb-4 pt-3">
           <p className="text-[10px] font-medium uppercase tracking-wide text-charcoal/45">
             {listing.category}
+            {listing.tags && listing.tags.length > 0 && (
+              <span className="inline-block ml-1 text-xs font-semibold text-burgundy bg-burgundy/10 px-1.5 py-0.5 rounded-full">
+                {listing.tags.join(' · ')}
+              </span>
+            )}
           </p>
           <h3 className="mt-1 truncate text-xs font-semibold text-charcoal transition-colors group-hover:text-burgundy">
             {listing.title}
@@ -48,13 +53,13 @@ export function ListingCard({ listing }: ListingCardProps) {
           </p>
         </div>
       </Link>
-
+      
       {/* Save / wishlist button */}
       <button
         type="button"
         onClick={() => setIsSaved((saved) => !saved)}
         className={cn(
-          "absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-1",
+          "absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-white/95 shadow-sm transition-colors hover:text-burgundy",
           isSaved
             ? "text-burgundy"
             : "text-charcoal/45 hover:text-burgundy"
