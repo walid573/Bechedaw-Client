@@ -14,7 +14,7 @@ export function CategorySection({ categories }: CategorySectionProps) {
       className="w-full bg-warm-ivory"
       aria-labelledby="categories-heading"
     >
-      <div className="container-custom py-16 sm:py-20 lg:py-24">
+      <div className="container-custom py-12 sm:py-20 lg:py-16">
         {/* Header */}
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-xl">

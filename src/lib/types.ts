@@ -30,3 +30,11 @@ export interface HowItWorksStep {
   image: string
   imageAlt: string
 }
+
+/** Shape of a "Why Bechedaw" feature. */
+export interface WhyFeature {
+  number: string
+  title: string
+  description: string
+  icon: "tag" | "compass" | "recycle" | "mapPin"
+}

@@ -13,7 +13,7 @@ export function HowItWorksSection({ steps = howItWorksSteps }: HowItWorksSection
       className="w-full bg-warm-ivory"
       aria-labelledby="how-it-works-heading"
     >
-      <div className="container-custom py-16 sm:py-20 lg:py-24">
+      <div className="container-custom py-16 sm:py-20 lg:py-18">
         {/* Header */}
         <div className="max-w-xl">
           <span className="inline-flex items-center rounded-full border border-burgundy/15 bg-burgundy/5 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-burgundy">

@@ -2,6 +2,7 @@ import { Hero } from "@/components/hero"
 import { CategorySection } from "@/components/category-section"
 import { ListingsSection } from "@/components/listings-section"
 import { HowItWorksSection } from "@/components/how-it-works-section"
+import { WhyBechedawSection } from "@/components/why-bechedaw-section"
 import { getCategories } from "@/lib/data/categories"
 import { getListings } from "@/lib/data/listings"
 
@@ -18,6 +19,7 @@ export default async function Home() {
       <CategorySection categories={categories} />
       <ListingsSection listings={listings} />
       <HowItWorksSection />
+      <WhyBechedawSection />
     </>
   )
 }
