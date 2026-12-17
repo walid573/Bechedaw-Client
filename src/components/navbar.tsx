@@ -24,11 +24,14 @@ export function Navbar() {
       role="banner"
     >
       <nav className="container-custom" aria-label="Main navigation">
-        <div className="flex h-14 items-center justify-between gap-4">
-          <Logo />
+        <div className="flex h-14 items-center gap-3">
+          {/* Left side — equal width so the center stays truly centered */}
+          <div className="flex flex-1 items-center">
+            <Logo />
+          </div>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex md:items-center md:gap-7 lg:gap-9">
+          {/* Desktop Navigation — centered on the page */}
+          <div className="hidden items-center gap-5 md:flex lg:gap-7">
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -43,41 +46,37 @@ export function Navbar() {
             ))}
           </div>
 
-          {/* Desktop Search Field */}
-          <form
-            role="search"
-            action="/browse"
-            method="get"
-            className="relative hidden w-32 md:block lg:w-44 xl:w-56"
-          >
-            <label htmlFor="nav-search" className="sr-only">
-              Search products
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-burgundy/50"
-              aria-hidden="true"
-            />
-            <input
-              id="nav-search"
-              name="q"
-              type="search"
-              placeholder="Search products..."
-              autoComplete="off"
-              className="h-9 w-full rounded-full border border-burgundy/10 bg-warm-ivory pl-9 pr-3 text-xs text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/30 focus:bg-white focus:ring-2 focus:ring-burgundy/10"
-            />
-          </form>
-
-          {/* Desktop Auth Actions */}
-          <div className="hidden md:flex md:items-center md:gap-5">
-            <Link
-              href="/signin"
-              className="nav-link whitespace-nowrap"
+          {/* Right side — equal width, search + auth aligned right */}
+          <div className="hidden flex-1 items-center justify-end gap-3 md:flex lg:gap-4">
+            <form
+              role="search"
+              action="/browse"
+              method="get"
+              className="relative w-28 lg:w-36 xl:w-44"
             >
+              <label htmlFor="nav-search" className="sr-only">
+                Search products
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-burgundy/50"
+                aria-hidden="true"
+              />
+              <input
+                id="nav-search"
+                name="q"
+                type="search"
+                placeholder="Search products..."
+                autoComplete="off"
+                className="h-9 w-full rounded-full border border-burgundy/10 bg-warm-ivory pl-9 pr-3 text-xs text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/30 focus:bg-white focus:ring-2 focus:ring-burgundy/10"
+              />
+            </form>
+
+            <Link href="/signin" className="nav-link whitespace-nowrap">
               Sign In
             </Link>
             <Link
               href="/sell"
-              className="btn-primary h-9 px-4 gap-1.5 text-xs shadow-sm"
+              className="btn-primary h-9 gap-1.5 px-4 text-xs shadow-sm"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               Sell
@@ -87,7 +86,7 @@ export function Navbar() {
           {/* Mobile Menu Trigger */}
           <button
             type="button"
-            className="md:hidden inline-flex items-center justify-center p-2 rounded-md text-charcoal hover:bg-charcoal/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
+            className="ml-auto inline-flex items-center justify-center rounded-md p-2 text-charcoal transition-colors hover:bg-charcoal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy md:hidden"
             onClick={() => setIsMobileMenuOpen((open) => !open)}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-menu"

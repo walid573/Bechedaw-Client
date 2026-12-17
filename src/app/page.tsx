@@ -3,11 +3,12 @@ import { CategorySection } from "@/components/category-section"
 import { ListingsSection } from "@/components/listings-section"
 import { HowItWorksSection } from "@/components/how-it-works-section"
 import { WhyBechedawSection } from "@/components/why-bechedaw-section"
+import { StartSellingSection } from "@/components/start-selling-section"
+import { Footer } from "@/components/footer"
 import { getCategories } from "@/lib/data/categories"
 import { getListings } from "@/lib/data/listings"
 
 export default async function Home() {
-  // Mock data sources — swap these for real DB queries when the backend is ready.
   const [categories, listings] = await Promise.all([
     getCategories(),
     getListings(),
@@ -20,6 +21,8 @@ export default async function Home() {
       <ListingsSection listings={listings} />
       <HowItWorksSection />
       <WhyBechedawSection />
+      <StartSellingSection />
+      <Footer />
     </>
   )
 }

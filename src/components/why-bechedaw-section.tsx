@@ -10,70 +10,59 @@ const iconMap = {
   mapPin: MapPin,
 } as const
 
-interface WhyBechedawSectionProps {
-  features?: WhyFeature[]
-}
-
-export function WhyBechedawSection({ features = whyFeatures }: WhyBechedawSectionProps) {
+export function WhyBechedawSection({ features = whyFeatures }: { features?: WhyFeature[] }) {
   return (
-    <section
-      id="why-bechedaw"
-      className="w-full bg-warm-ivory"
-      aria-labelledby="why-heading"
-    >
-      <div className="container-custom py-16 sm:py-20 lg:py-24">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
-          {/* Left Column */}
+    <section className="w-full bg-warm-ivory pt-14 pb-16" aria-labelledby="why-heading">
+      <div className="container-custom">
+        <div className="grid items-end gap-10 lg:grid-cols-[574fr_398fr]">
+          {/* Left column: text and features */}
           <div>
-            <span className="inline-flex items-center rounded-full border border-burgundy/15 bg-burgundy/5 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-burgundy">
+            <p className="inline-block rounded-full border border-burgundy/15 bg-burgundy/5 px-3.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-burgundy">
               Why Bechedaw
-            </span>
-            <h2
-              id="why-heading"
-              className="mt-3 text-2xl font-bold leading-tight tracking-tight text-charcoal sm:text-3xl"
-            >
-              A better way to give good things a second life.
+            </p>
+            <h2 id="why-heading" className="mt-3 text-3xl font-bold leading-[1.2] tracking-tight text-charcoal">
+              A better way to give
+              <br className="hidden sm:block" />{" "}
+              good things a second life.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-charcoal/55">
-              Find useful pre-loved products, make smarter purchases, and keep
-              great items in use.
+            <p className="mt-2 max-w-[560px] text-[15px] leading-6 text-charcoal/65">
+              Find useful pre-loved products, make smarter purchases, and keep great items in use.
             </p>
 
-            {/* Image */}
-            <div className="relative mt-8 aspect-4/3 overflow-hidden rounded-xl bg-burgundy/5 shadow-sm sm:aspect-3/2 lg:aspect-4/3">
-              <Image
-                src="/why-bechedaw.jpg"
-                alt="Two friends smiling while sorting through pre-loved finds"
-                fill
-                sizes="(max-width: 1024px) 100vw, 45vw"
-                className="object-cover"
-              />
+            <div className="mt-7 grid gap-x-6 gap-y-8 sm:grid-cols-2">
+              {features.map((feature, i) => {
+                const Icon = iconMap[feature.icon]
+                return (
+                  <article key={feature.number} className="border-t border-burgundy/10 pt-5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex size-[30px] items-center justify-center rounded-full bg-burgundy/5 text-burgundy">
+                        <Icon className="size-3.5" aria-hidden="true" />
+                      </div>
+                      <span className="text-[11px] font-medium text-burgundy">
+                        0{i + 1}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-base font-semibold leading-6 text-charcoal">
+                      {feature.title}
+                    </h3>
+                    <p className="mt-1.5 text-[13px] leading-5 text-charcoal/65">
+                      {feature.description}
+                    </p>
+                  </article>
+                )
+              })}
             </div>
           </div>
 
-          {/* Right Column — Feature Grid */}
-          <div className="grid grid-cols-1 gap-x-8 gap-y-8 self-center sm:grid-cols-2 sm:gap-y-10">
-            {features.map((feature) => {
-              const Icon = iconMap[feature.icon]
-              return (
-                <article key={feature.number} className="relative">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex size-8 items-center justify-center rounded-full border border-burgundy/15 bg-white text-burgundy">
-                      <Icon className="size-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="text-[10px] font-semibold tracking-wide text-charcoal/35">
-                      {feature.number}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-sm font-semibold text-charcoal">
-                    {feature.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-charcoal/55">
-                    {feature.description}
-                  </p>
-                </article>
-              )
-            })}
+          {/* Right column: image */}
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-charcoal/10">
+            <Image
+              src="/why-bechedaw.jpg"
+              alt="Two friends browsing pre-loved items together"
+              fill
+              sizes="(max-width: 1024px) 100vw, 40vw"
+              className="object-cover"
+            />
           </div>
         </div>
       </div>

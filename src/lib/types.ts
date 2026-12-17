@@ -38,3 +38,22 @@ export interface WhyFeature {
   description: string
   icon: "tag" | "compass" | "recycle" | "mapPin"
 }
+
+/** Shape of a footer navigation column. */
+export interface FooterColumn {
+  title: string
+  links: { label: string; href: string }[]
+}
+
+/** Shape of the footer social links. */
+export interface FooterSocial {
+  label: string
+  href: string
+  icon: "facebook" | "instagram" | "twitter" | "linkedin"
+}
+
+/** Shape of footer payment methods. */
+export interface FooterPayment {
+  label: string
+  icon: "visa" | "mastercard" | "amex" | "paypal" | "googlePay" | "applePay"
+}
