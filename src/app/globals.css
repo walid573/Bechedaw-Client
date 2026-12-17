@@ -6,68 +6,57 @@
   --color-warm-ivory: #FFF4EF;
   --color-white: #FFFFFF;
   --color-charcoal: #292326;
-  
-  --color-background: var(--color-white);
+
+  --color-background: var(--color-warm-ivory);
   --color-foreground: var(--color-charcoal);
-  
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @layer base {
   * {
-    @apply border-burgundy/20;
+    @apply border-burgundy/15;
   }
-  
+
+  html {
+    @apply antialiased;
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-white text-charcoal antialiased;
+    @apply bg-warm-ivory text-charcoal;
     font-family: var(--font-sans), system-ui, sans-serif;
   }
-  
-  html {
-    scroll-behavior: smooth;
+
+  ::selection {
+    @apply bg-peach/40 text-charcoal;
   }
 }
 
 @layer components {
   .container-custom {
-    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8;
   }
-  
+
   .nav-link {
-    @apply text-sm font-medium text-charcoal/70 hover:text-burgundy transition-colors duration-200;
+    @apply text-xs font-medium text-charcoal/65 transition-colors duration-200 hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 rounded-sm;
   }
-  
+
   .nav-link-active {
     @apply text-burgundy;
   }
-  
+
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-white bg-burgundy rounded-md hover:bg-burgundy/90 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-burgundy font-medium text-white transition-colors duration-200 hover:bg-burgundy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
   }
-  
+
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-burgundy bg-white border border-burgundy rounded-md hover:bg-burgundy/5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-charcoal/15 bg-white font-medium text-charcoal transition-colors duration-200 hover:border-burgundy/40 hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
   }
-  
-  .btn-peach {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-white bg-peach rounded-md hover:bg-peach/90 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2;
-  }
-  
+
   .input-search {
-    @apply w-full px-4 py-3 text-sm bg-white border border-charcoal/20 rounded-md placeholder:text-charcoal/40 focus:outline-none focus:border-burgundy focus:ring-2 focus:ring-burgundy/20 transition-all duration-200;
-  }
-  
-  .hero-headline {
-    @apply text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-charcoal leading-tight;
-  }
-  
-  .hero-subtext {
-    @apply text-lg sm:text-xl text-charcoal/60 leading-relaxed max-w-xl;
-  }
-  
-  .section-spacing {
-    @apply py-16 sm:py-24 lg:py-32;
+    @apply w-full rounded-md border border-charcoal/15 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10;
   }
 }
 
@@ -75,26 +64,30 @@
   .text-balance {
     text-wrap: balance;
   }
-  
+
   .animate-fade-in {
-    animation: fadeIn 0.5s ease-out forwards;
+    animation: fade-in 0.5s ease-out both;
   }
-  
+
   .animate-slide-up {
-    animation: slideUp 0.6s ease-out forwards;
+    animation: slide-up 0.55s ease-out both;
   }
-  
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  
-  @keyframes slideUp {
-    from { 
+
+  @keyframes fade-in {
+    from {
       opacity: 0;
-      transform: translateY(20px);
     }
-    to { 
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
       opacity: 1;
       transform: translateY(0);
     }

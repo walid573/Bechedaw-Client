@@ -1,39 +1,40 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Search, ChevronDown, ArrowRight } from "lucide-react"
+import {
+  Search,
+  ChevronDown,
+  ArrowRight,
+  Tag,
+  MapPin,
+  Recycle,
+  Check,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const categories = [
-  "All Categories",
-  "Fashion",
-  "Electronics",
-  "Home & Garden",
-  "Books & Media",
-  "Sports & Outdoors",
-  "Beauty & Wellness",
-  "Toys & Games",
-  "Automotive",
-  "Collectibles",
-] as const
+const locations = ["Dubai", "Abu Dhabi", "Sharjah", "Ajman"] as const
+type Location = (typeof locations)[number]
 
-type Category = (typeof categories)[number]
+const trustPoints = [
+  { icon: Tag, label: "Affordable pre-loved finds" },
+  { icon: MapPin, label: "Buy and sell locally" },
+  { icon: Recycle, label: "Give products a second life" },
+] as const
 
 export function Hero() {
   const router = useRouter()
   const [searchQuery, setSearchQuery] = React.useState("")
-  const [selectedCategory, setSelectedCategory] = React.useState<Category>(categories[0])
-  const [isCategoryOpen, setIsCategoryOpen] = React.useState(false)
-  const categoryRef = React.useRef<HTMLDivElement>(null)
-  const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const [location, setLocation] = React.useState<Location>("Dubai")
+  const [isLocationOpen, setIsLocationOpen] = React.useState(false)
+  const locationRef = React.useRef<HTMLDivElement>(null)
 
-  // Close category dropdown when clicking outside
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (categoryRef.current && !categoryRef.current.contains(event.target as Node)) {
-        setIsCategoryOpen(false)
+      if (locationRef.current && !locationRef.current.contains(event.target as Node)) {
+        setIsLocationOpen(false)
       }
     }
     document.addEventListener("mousedown", handleClickOutside)
@@ -42,106 +43,123 @@ export function Hero() {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (searchQuery.trim()) {
-      const params = new URLSearchParams()
-      params.set("q", searchQuery.trim())
-      if (selectedCategory !== "All Categories") {
-        params.set("category", selectedCategory)
-      }
-      router.push(`/browse?${params.toString()}`)
-    }
-  }
-
-  const handleCategorySelect = (category: Category) => {
-    setSelectedCategory(category)
-    setIsCategoryOpen(false)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSearchSubmit(e as unknown as React.FormEvent)
-    }
-    if (e.key === "Escape") {
-      setIsCategoryOpen(false)
-    }
+    const params = new URLSearchParams()
+    if (searchQuery.trim()) params.set("q", searchQuery.trim())
+    params.set("location", location)
+    router.push(`/browse?${params.toString()}`)
   }
 
   return (
     <section
-      className="relative min-h-[calc(100vh-4rem)] flex items-center pt-16 pb-20 lg:pb-32 overflow-hidden"
+      className="relative w-full bg-warm-ivory"
       aria-labelledby="hero-heading"
     >
-      {/* Background accent */}
-      <div
-        className="absolute inset-0 bg-gradient-to-b from-warm-ivory/50 to-transparent pointer-events-none"
-        aria-hidden="true"
-      />
-      
-      <div className="container-custom relative z-10">
-        <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          {/* Left Column - Content */}
-          <div className="max-w-2xl animate-fade-in">
+      <div className="container-custom py-10 md:py-12 lg:py-14">
+        <div className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-12 lg:gap-16 items-start">
+          {/* Left Column */}
+          <div className="max-w-xl animate-fade-in">
+            {/* Eyebrow */}
+            <span className="inline-flex items-center rounded-full border border-burgundy/15 bg-burgundy/5 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-burgundy">
+              Buy <span className="mx-1.5 text-peach">&middot;</span> Sell
+              <span className="mx-1.5 text-peach">&middot;</span> Reuse
+            </span>
+
+            {/* Headline */}
             <h1
               id="hero-heading"
-              className="hero-headline animate-slide-up"
+              className="mt-6 text-4xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-tight text-charcoal leading-[1.1] animate-slide-up"
+              style={{ animationDelay: "50ms" }}
             >
-              Good finds. Better prices. New stories.
+              Good finds. Better prices.{" "}
+              <span className="text-burgundy">New stories.</span>
             </h1>
-            
-            <p className="hero-subtext mt-6 animate-slide-up" style={{ animationDelay: "100ms" }}>
-              Discover pre-loved products, find something you love, and give great things a second life.
+
+            {/* Description */}
+            <p
+              className="mt-5 text-sm sm:text-base leading-relaxed text-charcoal/60 max-w-md animate-slide-up"
+              style={{ animationDelay: "100ms" }}
+            >
+              Discover amazing pre-loved finds at prices you&apos;ll love.
+              Give everyday items a second life.
             </p>
 
-            {/* Search Form */}
+            {/* Search Bar */}
             <form
               onSubmit={handleSearchSubmit}
-              className="mt-10 animate-slide-up"
-              style={{ animationDelay: "200ms" }}
               role="search"
               aria-label="Search listings"
+              className="mt-8 animate-slide-up"
+              style={{ animationDelay: "150ms" }}
             >
-              <div className="relative flex flex-col sm:flex-row gap-3">
-                {/* Category Selector */}
-                <div className="relative" ref={categoryRef}>
+              <div className="flex flex-col sm:flex-row items-stretch gap-2 rounded-xl border border-charcoal/10 bg-white p-2 shadow-sm focus-within:border-burgundy/30 focus-within:ring-2 focus-within:ring-burgundy/10 transition-all duration-200">
+                {/* Search input */}
+                <div className="relative flex flex-1 items-center min-w-0 px-2">
+                  <label htmlFor="hero-search" className="sr-only">
+                    Search products and brands
+                  </label>
+                  <Search
+                    className="size-4 shrink-0 text-charcoal/40 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="hero-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search products, brands..."
+                    className="w-full bg-transparent px-3 py-2 text-sm text-charcoal placeholder:text-charcoal/40 outline-none"
+                    autoComplete="off"
+                  />
+                </div>
+
+                {/* Location selector */}
+                <div className="relative shrink-0" ref={locationRef}>
                   <button
                     type="button"
-                    onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                    className="input-search flex items-center justify-between gap-3 min-w-[180px] sm:w-48 shrink-0 bg-white"
+                    onClick={() => setIsLocationOpen((open) => !open)}
+                    className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-charcoal/70 hover:bg-charcoal/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
                     aria-haspopup="listbox"
-                    aria-expanded={isCategoryOpen}
-                    aria-label={`Category: ${selectedCategory}`}
+                    aria-expanded={isLocationOpen}
+                    aria-label={`Location: ${location}`}
                   >
-                    <span className="text-sm text-charcoal/70 truncate">{selectedCategory}</span>
+                    <MapPin className="size-3.5 text-burgundy" aria-hidden="true" />
+                    <span className="text-sm">{location}</span>
                     <ChevronDown
                       className={cn(
-                        "size-4 text-charcoal/40 shrink-0 transition-transform duration-200",
-                        isCategoryOpen && "rotate-180"
+                        "size-3.5 text-charcoal/40 transition-transform duration-200",
+                        isLocationOpen && "rotate-180"
                       )}
                       aria-hidden="true"
                     />
                   </button>
-                  
-                  {isCategoryOpen && (
+
+                  {isLocationOpen && (
                     <ul
-                      className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-burgundy/20 rounded-md shadow-lg overflow-hidden"
+                      className="absolute z-20 right-0 top-full mt-2 w-40 overflow-hidden rounded-lg border border-burgundy/15 bg-white p-1 shadow-lg"
                       role="listbox"
-                      aria-label="Select category"
+                      aria-label="Select location"
                     >
-                      {categories.map((category) => (
-                        <li key={category}>
+                      {locations.map((item) => (
+                        <li key={item}>
                           <button
                             type="button"
-                            onClick={() => handleCategorySelect(category)}
+                            onClick={() => {
+                              setLocation(item)
+                              setIsLocationOpen(false)
+                            }}
                             className={cn(
-                              "w-full px-4 py-3 text-left text-sm transition-colors duration-150",
-                              selectedCategory === category
-                                ? "bg-burgundy/5 text-burgundy font-medium"
+                              "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors",
+                              location === item
+                                ? "bg-burgundy/5 font-medium text-burgundy"
                                 : "text-charcoal/70 hover:bg-warm-ivory hover:text-burgundy"
                             )}
                             role="option"
-                            aria-selected={selectedCategory === category}
+                            aria-selected={location === item}
                           >
-                            {category}
+                            {item}
+                            {location === item && (
+                              <Check className="size-3.5" aria-hidden="true" />
+                            )}
                           </button>
                         </li>
                       ))}
@@ -149,136 +167,72 @@ export function Hero() {
                   )}
                 </div>
 
-                {/* Search Input */}
-                <div className="relative flex-1 min-w-0">
-                  <label htmlFor="hero-search" className="sr-only">
-                    Search for items
-                  </label>
-                  <Search
-                    className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-charcoal/40 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    ref={searchInputRef}
-                    id="hero-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="What are you looking for?"
-                    className="input-search pl-12 pr-4 text-base"
-                    autoComplete="off"
-                    autoFocus
-                  />
-                </div>
-
-                {/* Search Button */}
+                {/* Search button */}
                 <button
                   type="submit"
-                  className="btn-primary shrink-0 min-w-[140px] sm:w-auto"
-                  aria-label="Search"
+                  className="btn-primary shrink-0 rounded-lg px-5 py-2.5 text-sm"
                 >
-                  <Search className="size-4" aria-hidden="true" />
                   Search
                 </button>
               </div>
             </form>
 
-            {/* CTA Buttons */}
-            <div className="mt-8 flex flex-col sm:flex-row gap-4 animate-slide-up" style={{ animationDelay: "300ms" }}>
+            {/* CTAs */}
+            <div
+              className="mt-6 flex flex-wrap items-center gap-3 animate-slide-up"
+              style={{ animationDelay: "200ms" }}
+            >
               <Link
                 href="/browse"
-                className="btn-primary w-full sm:w-auto justify-center group"
+                className="btn-primary group px-5 py-2.5 text-sm"
               >
                 Explore Listings
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </Link>
               <Link
                 href="/sell"
-                className="btn-secondary w-full sm:w-auto justify-center"
+                className="btn-secondary px-5 py-2.5 text-sm"
               >
                 Start Selling
               </Link>
             </div>
 
-            {/* Trust indicators */}
-            <div className="mt-12 flex flex-wrap items-center gap-6 text-sm text-charcoal/50 animate-slide-up" style={{ animationDelay: "400ms" }}>
-              <span className="flex items-center gap-1.5">
-                <svg className="size-4 text-peach" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Verified sellers
-              </span>
-              <span className="flex items-center gap-1.5">
-                <svg className="size-4 text-peach" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Secure payments
-              </span>
-              <span className="flex items-center gap-1.5">
-                <svg className="size-4 text-peach" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Easy returns
-              </span>
-            </div>
+            {/* Trust points */}
+            <ul
+              className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2.5 animate-slide-up"
+              style={{ animationDelay: "250ms" }}
+            >
+              {trustPoints.map(({ icon: Icon, label }) => (
+                <li
+                  key={label}
+                  className="flex items-center gap-1.5 text-xs text-charcoal/55"
+                >
+                  <span className="flex size-5 items-center justify-center rounded-full border border-burgundy/25">
+                    <Icon className="size-3 text-burgundy" aria-hidden="true" />
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Right Column - Hero Image */}
-          <div className="relative animate-fade-in" style={{ animationDelay: "200ms" }}>
-            <div className="relative aspect-[4/5] lg:aspect-[3/4] rounded-2xl overflow-hidden bg-charcoal/5">
-              {/* Hero Image - Using a placeholder with gradient for now */}
-              <div
-                className="absolute inset-0 bg-gradient-to-br from-burgundy/20 via-peach/20 to-warm-ivory"
-                aria-hidden="true"
+          {/* Right Column - Lifestyle Image */}
+          <div
+            className="relative mx-auto w-full max-w-lg lg:max-w-none animate-fade-in"
+            style={{ animationDelay: "150ms" }}
+          >
+            <div className="relative aspect-square overflow-hidden rounded-2xl bg-burgundy/5 shadow-sm">
+              <Image
+                src="/hero-lifestyle.jpg"
+                alt="Sunlit cozy living corner with an armchair, plants and warm natural textures"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 45vw"
+                className="object-cover"
               />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center p-8">
-                  <svg
-                    className="mx-auto mb-4 size-16 text-burgundy/30"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1}
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  <p className="text-charcoal/40 text-sm font-medium">Lifestyle imagery placeholder</p>
-                  <p className="text-charcoal/30 text-xs mt-1">Replace with editorial product photography</p>
-                </div>
-              </div>
-              
-              {/* Subtle decorative accent */}
-              <div
-                className="absolute -bottom-6 -right-6 w-32 h-32 bg-peach/20 rounded-full blur-3xl"
-                aria-hidden="true"
-              />
-              <div
-                className="absolute -top-4 -left-4 w-24 h-24 bg-burgundy/10 rounded-full blur-3xl"
-                aria-hidden="true"
-              />
-            </div>
-            
-            {/* Floating stat card */}
-            <div className="absolute bottom-8 left-1/2 -translate-x-1/2 lg:bottom-12 lg:left-auto lg:translate-x-0 lg:right-8 animate-slide-up" style={{ animationDelay: "400ms" }}>
-              <div className="bg-white/95 backdrop-blur-sm border border-burgundy/10 rounded-xl p-5 shadow-xl min-w-[200px]">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-warm-ivory rounded-lg">
-                    <svg className="size-6 text-burgundy" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-charcoal">10,000+</p>
-                    <p className="text-xs text-charcoal/50">Active listings</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
