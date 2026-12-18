@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     "Apply to sell pre-loved products on Bechedaw. Every seller application is reviewed within 24–48 hours.",
 }
 
-export default function SellPage() {
+export default function ApplySellerPage() {
   return (
     <section className="bg-warm-ivory pb-20 pt-8 sm:pt-10 lg:pt-11">
       <div className="container-custom">

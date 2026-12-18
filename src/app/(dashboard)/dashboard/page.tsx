@@ -10,7 +10,7 @@ export default function DashboardRedirect() {
 
   const role = user?.role;
   let path = "/signin";
-  if (role === "buyer") path = "/dashboard/buyer";
+  if (role === "user") path = "/dashboard/user";
   if (role === "seller" && user?.sellerStatus === "approved") path = "/dashboard/seller";
   if (role === "admin") path = "/dashboard/admin";
 
