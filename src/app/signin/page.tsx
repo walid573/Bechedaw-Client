@@ -1,73 +1,243 @@
+"use client"
+
+import * as React from "react"
 import Link from "next/link"
-import { Eye, ArrowLeft } from "lucide-react"
-import { Logo } from "@/components/logo"
+import { useRouter } from "next/navigation"
+import { Eye, EyeOff } from "lucide-react"
+import { useAuth } from "@/components/auth-provider"
+import {
+  AuthPageShell,
+  GoogleIcon,
+  authFieldErrorClass,
+  authInputClass,
+  authLabelClass,
+  authPrimaryButtonClass,
+} from "@/components/auth-page-shell"
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, isValidEmail } from "@/lib/auth"
+import { cn } from "@/lib/utils"
 
 export default function SignInPage() {
+  const router = useRouter()
+  const { user, hydrated, login } = useAuth()
+  const [email, setEmail] = React.useState("")
+  const [password, setPassword] = React.useState("")
+  const [showPassword, setShowPassword] = React.useState(false)
+  const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({})
+  const [formError, setFormError] = React.useState<string | null>(null)
+  const [notice, setNotice] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (hydrated && user) router.replace("/")
+  }, [hydrated, user, router])
+
+  function validateEmail(value: string): string | undefined {
+    if (!value.trim()) return "Enter your email address."
+    if (!isValidEmail(value)) return "Enter a valid email address."
+    return undefined
+  }
+
+  function validatePassword(value: string): string | undefined {
+    if (!value) return "Enter your password."
+    return undefined
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setNotice(null)
+    setFormError(null)
+    const nextErrors = {
+      email: validateEmail(email),
+      password: validatePassword(password),
+    }
+    setErrors(nextErrors)
+    if (nextErrors.email || nextErrors.password) return
+
+    const result = login(email, password)
+    if (!result.ok) {
+      setFormError(result.error)
+      return
+    }
+    router.replace("/")
+  }
+
+  function fillDemo(demoEmail: string) {
+    setEmail(demoEmail)
+    setPassword(DEMO_PASSWORD)
+    setErrors({})
+    setFormError(null)
+    setNotice(null)
+  }
+
   return (
-    <div className="min-h-screen bg-warm-ivory flex flex-col">
-      {/* Header */}
-      <header className="flex items-center justify-between p-6">
-        <Logo showWordmark={true} />
-        <Link href="/" className="text-sm text-charcoal/60 hover:text-burgundy flex items-center gap-2 transition-colors">
-          <ArrowLeft className="size-4" />
-          Back to Marketplace
-        </Link>
-      </header>
+    <AuthPageShell>
+      <div className="mb-7 text-center">
+        <h1 className="text-2xl font-bold text-charcoal">Welcome back</h1>
+        <p className="mt-1.5 text-sm leading-6 text-charcoal/60">
+          Sign in to your Bechedaw account to continue.
+        </p>
+      </div>
 
-      {/* Sign In Form */}
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-[420px] bg-white p-8 rounded-2xl shadow-sm border border-charcoal/5">
-          <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-charcoal mb-2">Welcome back</h1>
-            <p className="text-sm text-charcoal/60">Sign in to your Bechedaw account to continue.</p>
-          </div>
+      <button
+        type="button"
+        onClick={() => {
+          setNotice("Google sign-in isn't connected in this demo yet. Use email and password below.")
+          setFormError(null)
+        }}
+        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+      >
+        <GoogleIcon />
+        Continue with Google
+      </button>
 
-          <button className="w-full flex items-center justify-center gap-3 py-3 border border-charcoal/15 rounded-lg text-sm font-semibold text-charcoal hover:bg-charcoal/5 transition-colors mb-6">
-            <svg className="size-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-            </svg>
-            Continue with Google
-          </button>
+      <div className="mb-5 flex items-center gap-4 text-sm text-charcoal/50">
+        <span className="h-px flex-1 bg-charcoal/10" aria-hidden="true" />
+        or
+        <span className="h-px flex-1 bg-charcoal/10" aria-hidden="true" />
+      </div>
 
-          <div className="relative flex items-center gap-4 mb-6 text-sm text-charcoal/40 before:flex-1 before:border-t before:border-charcoal/10 after:flex-1 after:border-t after:border-charcoal/10">
-            or
-          </div>
-
-          <form className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Email Address</label>
-              <input type="email" placeholder="tasnim.rahman@gmail.com" className="w-full px-4 py-2.5 bg-warm-ivory/50 rounded-lg border border-charcoal/10 focus:border-burgundy focus:ring-1 focus:ring-burgundy outline-none transition-all" />
-            </div>
-
-            <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-sm font-medium text-charcoal">Password</label>
-                <Link href="/forgot-password" className="text-xs text-burgundy hover:underline">Forgot password?</Link>
-              </div>
-              <div className="relative">
-                <input type="password" placeholder="Enter your password" className="w-full px-4 py-2.5 bg-warm-ivory/50 rounded-lg border border-charcoal/10 focus:border-burgundy focus:ring-1 focus:ring-burgundy outline-none transition-all pr-10" />
-                <Eye className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-charcoal/40" />
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-burgundy" />
-              <span className="text-sm text-charcoal/60">Remember me for 30 days</span>
-            </label>
-
-            <button type="submit" className="w-full py-3 bg-burgundy text-white font-semibold rounded-lg hover:bg-burgundy/90 transition-colors">
-              Sign In
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-charcoal/60">
-            Don&apos;t have an account? <Link href="/signup" className="text-burgundy font-semibold hover:underline">Create Account</Link>
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        {formError && (
+          <p
+            role="alert"
+            className="rounded-xl bg-burgundy/5 px-4 py-3 text-[13px] font-medium leading-5 text-burgundy"
+          >
+            {formError}
           </p>
+        )}
+        {notice && (
+          <p
+            role="status"
+            className="rounded-xl bg-warm-ivory px-4 py-3 text-[13px] leading-5 text-charcoal/70"
+          >
+            {notice}
+          </p>
+        )}
+
+        <div>
+          <label htmlFor="signin-email" className={authLabelClass}>
+            Email Address
+          </label>
+          <input
+            id="signin-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }))
+              setFormError(null)
+            }}
+            onBlur={() => {
+              if (email.trim()) setErrors((prev) => ({ ...prev, email: validateEmail(email) }))
+            }}
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "signin-email-error" : undefined}
+            className={authInputClass}
+          />
+          {errors.email && (
+            <p id="signin-email-error" className={authFieldErrorClass}>
+              {errors.email}
+            </p>
+          )}
         </div>
-      </main>
-    </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-3">
+            <label htmlFor="signin-password" className="block text-sm font-medium text-charcoal">
+              Password
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                setNotice("Password reset isn't connected in this demo yet. Use a demo account below.")
+              }
+              className="rounded text-[13px] text-burgundy transition-colors duration-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+            >
+              Forgot password?
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              id="signin-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }))
+                setFormError(null)
+              }}
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "signin-password-error" : undefined}
+              className={cn(authInputClass, "pr-12")}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-1 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-charcoal/50 transition-colors duration-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <p id="signin-password-error" className={authFieldErrorClass}>
+              {errors.password}
+            </p>
+          )}
+        </div>
+
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
+          <input type="checkbox" className="size-4 accent-burgundy" />
+          <span className="text-sm text-charcoal/65">Remember me for 30 days</span>
+        </label>
+
+        <button type="submit" className={authPrimaryButtonClass}>
+          Sign In
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-charcoal/60">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/signup"
+          className="rounded font-semibold text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+        >
+          Create Account
+        </Link>
+      </p>
+
+      <div className="mt-6 rounded-2xl bg-warm-ivory/70 p-4">
+        <p className="text-sm font-semibold text-charcoal">Try a demo account</p>
+        <p className="mt-0.5 text-[13px] leading-5 text-charcoal/60">
+          Password for all three: <span className="font-semibold text-charcoal">{DEMO_PASSWORD}</span>
+        </p>
+        <div className="mt-2 space-y-0.5">
+          {DEMO_ACCOUNTS.map((account) => (
+            <button
+              key={account.email}
+              type="button"
+              onClick={() => fillDemo(account.email)}
+              className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-[13px] text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-1 active:scale-[0.99]"
+            >
+              <span className="truncate font-medium">{account.email}</span>
+              <span className="shrink-0 font-semibold text-burgundy">{account.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 px-2 text-[13px] leading-5 text-charcoal/60">
+          Any other valid email signs in as a buyer.
+        </p>
+      </div>
+    </AuthPageShell>
   )
 }

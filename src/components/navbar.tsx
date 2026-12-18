@@ -1,196 +1,351 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { Menu, X, Search, Plus } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import { LogOut, Menu, Search, X } from "lucide-react"
+import { AccountMenu, accountIcons } from "@/components/nav-account-menu"
+import { useAuth } from "@/components/auth-provider"
+import { getAccountLinks, navLinks, roleLabel } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
-const navItems = [
-  { href: "/browse", label: "Browse" },
-  { href: "/#categories", label: "Categories" },
-  { href: "/how-it-works", label: "How It Works" },
-  { href: "/about", label: "About" },
-] as const
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+
+function isActiveLink(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/"
+  if (href.includes("#")) return false
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
 
 export function Navbar() {
   const pathname = usePathname()
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
+  const router = useRouter()
+  const { user, hydrated, logout } = useAuth()
+  const [mobileOpen, setMobileOpen] = React.useState(false)
+  const mobileTriggerRef = React.useRef<HTMLButtonElement>(null)
+
+  // Escape closes the mobile panel and returns focus to its trigger.
+  React.useEffect(() => {
+    if (!mobileOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setMobileOpen(false)
+      mobileTriggerRef.current?.focus()
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [mobileOpen])
+
+  // Lock background scrolling while the mobile panel is open, and close it on desktop widths.
+  React.useEffect(() => {
+    if (!mobileOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const desktop = window.matchMedia("(min-width: 1024px)")
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileOpen(false)
+    }
+    desktop.addEventListener("change", onChange)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      desktop.removeEventListener("change", onChange)
+    }
+  }, [mobileOpen])
+
+  function closeMobile() {
+    setMobileOpen(false)
+  }
+
+  function handleMobileLogout() {
+    setMobileOpen(false)
+    logout()
+    router.push("/")
+  }
 
   return (
-    <header
-      className="sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-burgundy/10"
-      role="banner"
-    >
-      <nav className="container-custom" aria-label="Main navigation">
-        <div className="flex h-[60px] items-center justify-between gap-4">
-          <Link href="/" className="flex shrink-0 items-center gap-[7px]" aria-label="Bechedaw home">
-            <svg width="27" height="27" viewBox="0 0 27 27" aria-hidden="true">
-              <rect className="fill-burgundy" width="27" height="27" rx="7" />
-              <path
-                fill="#fff4ef"
-                d="M9 8.5h6c2 0 3.2 1.3 3.2 3 0 1.1-.4 1.9-1.2 2.5 1.1.6 1.6 1.6 1.6 2.8 0 1.9-1.5 3.2-3.4 3.2H9z"
-              />
-              <circle cx="19" cy="7.8" r="2.5" fill="#e8a18c" />
-            </svg>
-            <span className="text-[15px] font-bold leading-none tracking-tight text-burgundy">Bechedaw</span>
-          </Link>
-
-          {/* Desktop navigation */}
-          <div className="hidden items-center gap-4 md:flex lg:gap-5">
-            {navItems.map((item) => {
-              const isHashLink = item.href.startsWith("/#") || item.href.startsWith("#")
-              if (isHashLink) {
-                return (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy"
-                    )}
-                  >
-                    {item.label}
-                  </a>
-                )
-              }
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={pathname === item.href ? "page" : undefined}
-                  className={cn(
-                    "whitespace-nowrap text-[13px] font-medium text-charcoal transition-colors hover:text-burgundy",
-                    pathname === item.href && "text-burgundy"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              )
-            })}
-          </div>
-
-          {/* Search and actions */}
-          <div className="hidden items-center gap-3.5 md:flex">
-            <form
-              role="search"
-              action="/browse"
-              method="get"
-              className="relative hidden w-36 lg:block xl:w-[213px]"
-            >
-              <label htmlFor="nav-search" className="sr-only">
-                Search products
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 size-3 -translate-y-1/2 text-charcoal/60"
-                aria-hidden="true"
-              />
-              <input
-                id="nav-search"
-                name="q"
-                type="search"
-                placeholder="Search products..."
-                autoComplete="off"
-                className="h-6 w-full rounded-full border border-burgundy/10 bg-warm-ivory pl-8 pr-3 text-[11px] text-charcoal outline-none transition-colors placeholder:text-charcoal/60 focus:border-burgundy/30 focus:bg-white focus:ring-2 focus:ring-burgundy/10"
-              />
-            </form>
-
-            <Link
-              href="/signin"
-              className="whitespace-nowrap text-[13px] font-medium text-charcoal/70 transition-colors hover:text-burgundy"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/sell"
-              className="inline-flex h-[30px] w-[70px] items-center justify-center gap-1.5 bg-burgundy text-[13px] font-bold text-white transition-colors hover:bg-burgundy/90"
-            >
-              <Plus className="size-3.5" strokeWidth={3} aria-hidden="true" />
-              Sell
-            </Link>
-          </div>
-
-          {/* Mobile menu trigger */}
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-md p-2 text-charcoal transition-colors hover:bg-charcoal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy md:hidden"
-            onClick={() => setIsMobileMenuOpen((open) => !open)}
-            aria-expanded={isMobileMenuOpen}
-            aria-controls="mobile-menu"
-            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-          >
-            {isMobileMenuOpen ? (
-              <X className="size-5" aria-hidden="true" />
-            ) : (
-              <Menu className="size-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        {/* Mobile navigation panel */}
-        <div
-          id="mobile-menu"
-          className={cn(
-            "md:hidden overflow-hidden transition-all duration-200 ease-out",
-            isMobileMenuOpen ? "max-h-96 opacity-100 pb-5" : "invisible max-h-0 opacity-0"
-          )}
-          role="navigation"
-          aria-label="Mobile navigation"
-        >
-          <div className="pt-3 space-y-1 border-t border-burgundy/10">
-            {navItems.map((item) => (
+    <>
+      <header className="sticky top-0 z-50 bg-white">
+        <nav className="container-custom relative" aria-label="Main navigation">
+          <div className="flex h-[60px] items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-5 xl:gap-7">
               <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "block px-2 py-2.5 rounded-md nav-link",
-                  pathname === item.href && "nav-link-active bg-burgundy/5"
-                )}
-                onClick={() => setIsMobileMenuOpen(false)}
+                href="/"
+                aria-label="Bechedaw.com home"
+                className={cn("flex shrink-0 items-center gap-[7px] rounded-lg", focusRing)}
               >
-                {item.label}
+                <svg width="28" height="28" viewBox="0 0 27 27" aria-hidden="true">
+                  <rect className="fill-burgundy" width="27" height="27" rx="7" />
+                  <path
+                    fill="#fff4ef"
+                    d="M9 8.5h6c2 0 3.2 1.3 3.2 3 0 1.1-.4 1.9-1.2 2.5 1.1.6 1.6 1.6 1.6 2.8 0 1.9-1.5 3.2-3.4 3.2H9z"
+                  />
+                  <circle cx="19" cy="7.8" r="2.5" fill="#e8a18c" />
+                </svg>
+                <span className="text-[15px] font-bold leading-none tracking-tight text-burgundy">
+                  Bechedaw.com
+                </span>
               </Link>
-            ))}
 
-            <div className="pt-2">
-              <form role="search" className="relative" action="/browse" method="get">
-                <label htmlFor="mobile-search" className="sr-only">
-                  Search listings
+              <ul className="hidden items-center gap-4 lg:flex xl:gap-6">
+                {navLinks.map((item) => {
+                  const active = isActiveLink(pathname, item.href)
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "inline-flex h-11 items-center rounded-lg px-1 text-sm transition-[color,transform] duration-100 ease-out active:scale-[0.97]",
+                          focusRing,
+                          active
+                            ? "font-semibold text-burgundy"
+                            : "font-medium text-charcoal/75 hover:text-burgundy"
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+
+            <div className="hidden items-center gap-2 lg:flex xl:gap-3">
+              <form role="search" action="/browse" method="get" className="relative w-40 xl:w-56">
+                <label htmlFor="nav-search" className="sr-only">
+                  Search products
                 </label>
                 <Search
-                  className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-charcoal/40 pointer-events-none"
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-charcoal/50"
                   aria-hidden="true"
                 />
                 <input
-                  id="mobile-search"
+                  id="nav-search"
                   name="q"
                   type="search"
-                  placeholder="Search products, brands..."
-                  className="input-search pl-10 pr-4 w-full"
+                  placeholder="Search products..."
                   autoComplete="off"
+                  className="h-10 w-full rounded-full border border-charcoal/15 bg-warm-ivory/60 pl-9 pr-3 text-sm text-charcoal outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-charcoal/50 hover:border-charcoal/30 focus:border-burgundy focus:bg-white focus:ring-2 focus:ring-burgundy/15"
                 />
               </form>
+
+              {!hydrated ? (
+                <div className="h-11 w-[142px]" aria-hidden="true" />
+              ) : user ? (
+                <AccountMenu user={user} />
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href="/signin"
+                    className={cn(
+                      "inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-charcoal transition-[background-color,color,transform] duration-100 ease-out hover:bg-warm-ivory hover:text-burgundy active:scale-[0.97]",
+                      focusRing
+                    )}
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    href="/signup"
+                    className={cn(
+                      "inline-flex h-11 items-center justify-center rounded-full bg-burgundy px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
+                      focusRing
+                    )}
+                  >
+                    Register
+                  </Link>
+                </div>
+              )}
             </div>
 
-            <div className="pt-3 space-y-2 border-t border-burgundy/10">
-              <Link
-                href="/signin"
-                className="btn-secondary w-full justify-center"
-                onClick={() => setIsMobileMenuOpen(false)}
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-menu"
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              onClick={() => setMobileOpen((open) => !open)}
+              className={cn(
+                "inline-flex size-11 items-center justify-center rounded-full text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-95 lg:hidden",
+                focusRing
+              )}
+            >
+              {mobileOpen ? (
+                <X className="size-5" aria-hidden="true" />
+              ) : (
+                <Menu className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {/* Mobile navigation panel */}
+          <div
+            id="mobile-menu"
+            aria-hidden={!mobileOpen}
+            className={cn(
+              "absolute inset-x-0 top-full origin-top max-h-[calc(100dvh-60px)] overflow-y-auto bg-white px-5 pb-6 pt-1 shadow-[0_24px_48px_-20px_rgba(41,35,38,0.3)] transition-[opacity,transform,visibility] duration-200 ease-out lg:hidden",
+              mobileOpen
+                ? "visible translate-y-0 opacity-100"
+                : "pointer-events-none invisible -translate-y-2 opacity-0"
+            )}
+          >
+            <div className="space-y-4 pt-2">
+              <ul className="space-y-0.5">
+                {navLinks.map((item) => {
+                  const active = isActiveLink(pathname, item.href)
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={closeMobile}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex h-12 items-center rounded-xl px-3 text-base transition-[background-color,color,transform] duration-100 ease-out active:scale-[0.99]",
+                          focusRing,
+                          active
+                            ? "bg-warm-ivory font-semibold text-burgundy"
+                            : "font-medium text-charcoal hover:bg-warm-ivory/70 hover:text-burgundy"
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              <form
+                role="search"
+                action="/browse"
+                method="get"
+                onSubmit={closeMobile}
+                className="flex items-center gap-2"
               >
-                Sign In
-              </Link>
-              <Link
-                href="/sell"
-                className="btn-primary w-full justify-center"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Sell
-              </Link>
+                <label htmlFor="mobile-search" className="sr-only">
+                  Search products
+                </label>
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-charcoal/50"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="mobile-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search products..."
+                    autoComplete="off"
+                    className="h-12 w-full rounded-xl border border-charcoal/15 bg-warm-ivory/60 pl-10 pr-3 text-base text-charcoal outline-none transition-colors duration-150 placeholder:text-charcoal/50 focus:border-burgundy focus:bg-white focus:ring-2 focus:ring-burgundy/15"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className={cn(
+                    "h-12 shrink-0 rounded-xl bg-burgundy px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
+                    focusRing
+                  )}
+                >
+                  Search
+                </button>
+              </form>
+
+              {!hydrated ? (
+                <div className="h-12 rounded-xl bg-warm-ivory/60" aria-hidden="true" />
+              ) : user ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 rounded-2xl bg-warm-ivory/70 p-3">
+                    <Image
+                      src={user.image}
+                      alt=""
+                      width={44}
+                      height={44}
+                      unoptimized
+                      className="size-11 shrink-0 rounded-full object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-charcoal">{user.name}</p>
+                      <p className="truncate text-[13px] text-charcoal/60">{user.email}</p>
+                      <p className="mt-0.5 text-[13px] font-medium text-burgundy">
+                        {roleLabel(user.role)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul className="space-y-0.5 rounded-2xl bg-warm-ivory/50 p-1.5">
+                    {getAccountLinks(user.role).map((item) => {
+                      const Icon = accountIcons[item.icon]
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={closeMobile}
+                            className={cn(
+                              "flex h-12 items-center gap-3 rounded-xl px-3 text-base font-medium text-charcoal transition-[background-color,color,transform] duration-100 ease-out hover:bg-white hover:text-burgundy active:scale-[0.99]",
+                              focusRing
+                            )}
+                          >
+                            <Icon className="size-[18px] text-charcoal/55" aria-hidden="true" />
+                            {item.label}
+                          </Link>
+                        </li>
+                      )
+                    })}
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleMobileLogout}
+                        className={cn(
+                          "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-white active:scale-[0.99]",
+                          focusRing
+                        )}
+                      >
+                        <LogOut className="size-[18px]" aria-hidden="true" />
+                        Logout
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    href="/signin"
+                    onClick={closeMobile}
+                    className={cn(
+                      "inline-flex h-12 items-center justify-center rounded-xl border border-burgundy/25 bg-white text-base font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/5 active:scale-[0.98]",
+                      focusRing
+                    )}
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={closeMobile}
+                    className={cn(
+                      "inline-flex h-12 items-center justify-center rounded-xl bg-burgundy text-base font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98]",
+                      focusRing
+                    )}
+                  >
+                    Register
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      </nav>
-    </header>
+        </nav>
+      </header>
+
+      {/* Mobile scrim */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={closeMobile}
+        className={cn(
+          "fixed inset-x-0 bottom-0 top-[60px] z-40 cursor-default bg-charcoal/25 p-0 transition-opacity duration-200 ease-out lg:hidden",
+          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+      />
+    </>
   )
 }

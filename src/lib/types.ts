@@ -1,3 +1,13 @@
+export type UserRole = "user" | "seller" | "admin"
+
+export interface AppUser {
+  id: string
+  name: string
+  email: string
+  image: string
+  role: UserRole
+}
+
 export interface Listing {
   id: string
   title: string

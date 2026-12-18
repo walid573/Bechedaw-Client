@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {!isAuthPage && <Navbar />}
+      {!isAuthPage && <Navbar key={pathname} />}
       <main className="flex-1">{children}</main>
     </>
   )

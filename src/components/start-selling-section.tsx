@@ -40,7 +40,7 @@ export function StartSellingSection() {
           {/* Right column: image */}
           <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
             <Image
-              src="/hero-lifestyle.jpg"
+              src="/start-selling.png"
               alt="Woman arranging pre-loved items on a wooden table"
               fill
               sizes="(max-width: 1024px) 100vw, 45vw"

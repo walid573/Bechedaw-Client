@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="Profile avatar">
+  <defs>
+    <clipPath id="avatar-clip">
+      <circle cx="40" cy="40" r="40" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#avatar-clip)">
+    <rect width="80" height="80" fill="#E9A18C" />
+    <circle cx="40" cy="37" r="16" fill="#FFF4EF" />
+    <path
+      d="M21 37c0-13 8-21 19-21s19 8 19 21c-1.5-6-5-9-10.5-9-4 0-6.5-2.5-9.5-2.5S33 28 29 28s-7 3-8 9Z"
+      fill="#702D3C"
+    />
+    <path d="M12 82c2-18 13-28 28-28s26 10 28 28Z" fill="#702D3C" />
+    <circle cx="34" cy="38" r="1.6" fill="#292326" />
+    <circle cx="46" cy="38" r="1.6" fill="#292326" />
+    <path
+      d="M36 44.5c2.6 2 5.4 2 8 0"
+      fill="none"
+      stroke="#292326"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+    />
+  </g>
+</svg>
