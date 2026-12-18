@@ -37,6 +37,7 @@ export default function SignUpPage() {
   const [errors, setErrors] = React.useState<FieldErrors>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  const [submitting, setSubmitting] = React.useState(false)
 
   React.useEffect(() => {
     if (hydrated && user) router.replace("/")
@@ -68,17 +69,20 @@ export default function SignUpPage() {
     return nextErrors
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     setNotice(null)
     setFormError(null)
     const nextErrors = validate({ name, email, password, confirmPassword, agreed })
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    const result = signup(name, email, password)
+    setSubmitting(true)
+    const result = await signup(name, email, password)
     if (!result.ok) {
       setFormError(result.error)
+      setSubmitting(false)
       return
     }
     router.replace("/")
@@ -330,8 +334,15 @@ export default function SignUpPage() {
           )}
         </div>
 
-        <button type="submit" className={authPrimaryButtonClass}>
-          Create Account
+        <button
+          type="submit"
+          disabled={submitting}
+          className={cn(
+            authPrimaryButtonClass,
+            "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+          )}
+        >
+          {submitting ? "Creating Account..." : "Create Account"}
         </button>
       </form>
 

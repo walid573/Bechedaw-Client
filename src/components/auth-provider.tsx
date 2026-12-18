@@ -1,168 +1,108 @@
 "use client"
 
 import * as React from "react"
-import type { AppUser } from "@/lib/types"
-import {
-  DEMO_PASSWORD,
-  createUser,
-  demoAccountFor,
-  isAppUser,
-  isValidEmail,
-  nameFromEmail,
-  passwordIsValid,
-} from "@/lib/auth"
+import type { AppUser, UserRole } from "@/lib/types"
+import { authClient } from "@/lib/auth-client"
 
-const STORAGE_KEY = "bechedaw:session"
-
-export type AuthResult = { ok: true; user: AppUser } | { ok: false; error: string }
+export type AuthResult = { ok: true } | { ok: false; error: string }
 
 interface AuthContextValue {
   user: AppUser | null
   hydrated: boolean
-  login: (email: string, password: string) => AuthResult
-  signup: (name: string, email: string, password: string) => AuthResult
-  logout: () => void
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
+  signup: (name: string, email: string, password: string) => Promise<AuthResult>
+  logout: () => Promise<void>
 }
 
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined)
 
-// A tiny external store over localStorage keeps the session in sync across tabs
-// and lets useSyncExternalStore handle hydration without effects.
-const listeners = new Set<() => void>()
-let fallbackActive = false
-let fallbackRaw: string | null = null
-let cachedRaw: string | null | undefined
-let cachedUser: AppUser | null = null
+function normalizeRole(value: unknown): UserRole {
+  return value === "seller" || value === "admin" ? value : "user"
+}
 
-function readRaw(): string | null {
-  if (fallbackActive) return fallbackRaw
-  try {
-    return window.localStorage.getItem(STORAGE_KEY)
-  } catch {
-    return fallbackRaw
+function authErrorMessage(error: { code?: string; message?: string } | null): string {
+  switch (error?.code) {
+    case "USER_ALREADY_EXISTS":
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return "An account with this email already exists. Sign in instead."
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return "Email or password is incorrect."
+    case "PASSWORD_TOO_SHORT":
+      return "Password must be at least 8 characters."
+    case "PASSWORD_TOO_LONG":
+      return "Password is too long."
+    case "INVALID_EMAIL":
+      return "Enter a valid email address."
+    default:
+      return error?.message?.trim() || "Something went wrong. Please try again."
   }
 }
 
-function parseUser(raw: string | null): AppUser | null {
-  if (!raw) return null
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return isAppUser(parsed) ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-function getSessionSnapshot(): AppUser | null {
-  const raw = readRaw()
-  if (raw !== cachedRaw) {
-    cachedRaw = raw
-    cachedUser = parseUser(raw)
-  }
-  return cachedUser
-}
-
-function getServerSnapshot(): AppUser | null {
-  return null
-}
-
-function getHydratedSnapshot(): boolean {
-  return true
-}
-
-function getServerHydratedSnapshot(): boolean {
-  return false
-}
-
-function emit() {
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(onStoreChange: () => void) {
-  listeners.add(onStoreChange)
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) onStoreChange()
-  }
-  window.addEventListener("storage", onStorage)
-  return () => {
-    listeners.delete(onStoreChange)
-    window.removeEventListener("storage", onStorage)
-  }
-}
-
-function writeSession(user: AppUser | null) {
-  const raw = user ? JSON.stringify(user) : null
-  try {
-    if (user) window.localStorage.setItem(STORAGE_KEY, raw as string)
-    else window.localStorage.removeItem(STORAGE_KEY)
-    fallbackActive = false
-    fallbackRaw = raw
-  } catch {
-    // Storage can fail in private mode; the in-memory session still works.
-    fallbackActive = true
-    fallbackRaw = raw
-  }
-  emit()
-}
+const NETWORK_ERROR = "We couldn't reach the auth service. Check your connection and try again."
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const user = React.useSyncExternalStore(subscribe, getSessionSnapshot, getServerSnapshot)
-  const hydrated = React.useSyncExternalStore(subscribe, getHydratedSnapshot, getServerHydratedSnapshot)
+  const { data: session, isPending, refetch } = authClient.useSession()
 
-  function login(email: string, password: string): AuthResult {
-    const normalized = email.trim().toLowerCase()
-    if (!isValidEmail(normalized)) {
-      return { ok: false, error: "Enter a valid email address." }
-    }
-    if (!password) {
-      return { ok: false, error: "Enter your password." }
-    }
-
-    const demo = demoAccountFor(normalized)
-    if (demo) {
-      if (password !== DEMO_PASSWORD) {
-        return { ok: false, error: `Incorrect password. Demo accounts use "${DEMO_PASSWORD}".` }
+  const sessionUser = session?.user
+  const user: AppUser | null = sessionUser
+    ? {
+        id: sessionUser.id,
+        name: sessionUser.name,
+        email: sessionUser.email,
+        image: sessionUser.image || "/avatar-demo.svg",
+        role: normalizeRole((sessionUser as { role?: unknown }).role),
       }
-      const next = createUser({ name: demo.name, email: demo.email, role: demo.role })
-      writeSession(next)
-      return { ok: true, user: next }
-    }
+    : null
 
-    if (password.length < 8) {
-      return { ok: false, error: "Password must be at least 8 characters." }
+  async function login(
+    email: string,
+    password: string,
+    rememberMe = true
+  ): Promise<AuthResult> {
+    try {
+      const { error } = await authClient.signIn.email({
+        email: email.trim().toLowerCase(),
+        password,
+        rememberMe,
+      })
+      if (error) return { ok: false, error: authErrorMessage(error) }
+      await refetch()
+      return { ok: true }
+    } catch {
+      return { ok: false, error: NETWORK_ERROR }
     }
-
-    const next = createUser({ name: nameFromEmail(normalized), email: normalized, role: "user" })
-    writeSession(next)
-    return { ok: true, user: next }
   }
 
-  function signup(name: string, email: string, password: string): AuthResult {
-    const normalized = email.trim().toLowerCase()
-    if (name.trim().length < 2) {
-      return { ok: false, error: "Enter your full name." }
+  async function signup(name: string, email: string, password: string): Promise<AuthResult> {
+    try {
+      const { error } = await authClient.signUp.email({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      })
+      if (error) return { ok: false, error: authErrorMessage(error) }
+      await refetch()
+      return { ok: true }
+    } catch {
+      return { ok: false, error: NETWORK_ERROR }
     }
-    if (!isValidEmail(normalized)) {
-      return { ok: false, error: "Enter a valid email address." }
-    }
-    if (demoAccountFor(normalized)) {
-      return { ok: false, error: "An account with this email already exists. Sign in instead." }
-    }
-    if (!passwordIsValid(password)) {
-      return { ok: false, error: "Password must be 8+ characters with 1 uppercase letter and 1 number." }
-    }
-
-    const next = createUser({ name, email: normalized, role: "user" })
-    writeSession(next)
-    return { ok: true, user: next }
   }
 
-  function logout() {
-    writeSession(null)
+  async function logout(): Promise<void> {
+    try {
+      await authClient.signOut()
+    } catch {
+      // Keep the server session state authoritative; refetch below reconciles the UI.
+    }
+    try {
+      await refetch()
+    } catch {
+      // Ignore refetch failures; the next session check will reconcile.
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, hydrated, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, hydrated: !isPending, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   )

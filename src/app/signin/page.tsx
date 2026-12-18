@@ -22,6 +22,8 @@ export default function SignInPage() {
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
+  const [rememberMe, setRememberMe] = React.useState(true)
+  const [submitting, setSubmitting] = React.useState(false)
   const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
@@ -41,8 +43,9 @@ export default function SignInPage() {
     return undefined
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     setNotice(null)
     setFormError(null)
     const nextErrors = {
@@ -52,9 +55,11 @@ export default function SignInPage() {
     setErrors(nextErrors)
     if (nextErrors.email || nextErrors.password) return
 
-    const result = login(email, password)
+    setSubmitting(true)
+    const result = await login(email, password, rememberMe)
     if (!result.ok) {
       setFormError(result.error)
+      setSubmitting(false)
       return
     }
     router.replace("/")
@@ -197,12 +202,24 @@ export default function SignInPage() {
         </div>
 
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
-          <input type="checkbox" className="size-4 accent-burgundy" />
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(event) => setRememberMe(event.target.checked)}
+            className="size-4 accent-burgundy"
+          />
           <span className="text-sm text-charcoal/65">Remember me for 30 days</span>
         </label>
 
-        <button type="submit" className={authPrimaryButtonClass}>
-          Sign In
+        <button
+          type="submit"
+          disabled={submitting}
+          className={cn(
+            authPrimaryButtonClass,
+            "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+          )}
+        >
+          {submitting ? "Signing In..." : "Sign In"}
         </button>
       </form>
 
@@ -235,7 +252,7 @@ export default function SignInPage() {
           ))}
         </div>
         <p className="mt-2 px-2 text-[13px] leading-5 text-charcoal/60">
-          Any other valid email signs in as a buyer.
+          Demo accounts use the shared backend auth service. You can also create your own account.
         </p>
       </div>
     </AuthPageShell>

@@ -125,10 +125,10 @@ export function AccountMenu({ user }: { user: AppUser }) {
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
     setOpen(false)
-    logout()
-    router.push("/")
+    await logout()
+    router.replace("/")
   }
 
   return (

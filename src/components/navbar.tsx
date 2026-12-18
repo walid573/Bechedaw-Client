@@ -58,10 +58,10 @@ export function Navbar() {
     setMobileOpen(false)
   }
 
-  function handleMobileLogout() {
+  async function handleMobileLogout() {
     setMobileOpen(false)
-    logout()
-    router.push("/")
+    await logout()
+    router.replace("/")
   }
 
   return (
