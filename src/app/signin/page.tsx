@@ -83,7 +83,7 @@ export default function SignInPage() {
           setNotice("Google sign-in isn't connected in this demo yet. Use email and password below.")
           setFormError(null)
         }}
-        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
       >
         <GoogleIcon />
         Continue with Google
@@ -227,7 +227,7 @@ export default function SignInPage() {
               key={account.email}
               type="button"
               onClick={() => fillDemo(account.email)}
-              className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-[13px] text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-1 active:scale-[0.99]"
+              className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-[13px] text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-1 active:scale-[0.99]"
             >
               <span className="truncate font-medium">{account.email}</span>
               <span className="shrink-0 font-semibold text-burgundy">{account.label}</span>

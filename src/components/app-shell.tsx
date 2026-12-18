@@ -8,9 +8,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const isAuthPage = pathname === "/signin" || pathname === "/signup"
 
+  if (isAuthPage) return <>{children}</>
+
   return (
     <>
-      {!isAuthPage && <Navbar key={pathname} />}
+      <Navbar key={pathname} />
       <main className="flex-1">{children}</main>
     </>
   )

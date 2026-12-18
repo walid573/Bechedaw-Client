@@ -9,7 +9,7 @@ export const authInputClass =
 export const authLabelClass = "mb-1.5 block text-sm font-medium text-charcoal"
 
 export const authPrimaryButtonClass =
-  "inline-flex h-12 w-full items-center justify-center rounded-lg bg-burgundy text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+  "inline-flex h-12 w-full items-center justify-center rounded-lg bg-burgundy text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
 
 export const authFieldErrorClass = "mt-1.5 text-[13px] font-medium text-burgundy"
 
@@ -26,9 +26,9 @@ export function AuthPageShell({ children }: { children: React.ReactNode }) {
           Back to Marketplace
         </Link>
       </header>
-      <div className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-6">
+      <main className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-6">
         <div className="w-full max-w-[440px] rounded-2xl bg-white p-6 sm:p-8">{children}</div>
-      </div>
+      </main>
     </div>
   )
 }

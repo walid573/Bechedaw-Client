@@ -59,7 +59,7 @@ export default function AboutPage() {
           <div>
             <h1
               id="about-heading"
-              className="text-4xl font-extrabold leading-[1.08] tracking-[-0.03em] text-charcoal sm:text-5xl lg:text-[52px]"
+              className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-charcoal sm:text-5xl lg:text-[52px]"
             >
               Good things deserve a second chapter.
             </h1>
@@ -70,13 +70,13 @@ export default function AboutPage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/browse"
-                className="inline-flex h-12 items-center justify-center rounded-full bg-burgundy px-6 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+                className="inline-flex h-12 items-center justify-center rounded-full bg-burgundy px-6 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
               >
                 Browse listings
               </Link>
               <Link
                 href="/sell"
-                className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-white/70 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+                className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white/70 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
               >
                 Start selling
               </Link>
@@ -179,13 +179,13 @@ export default function AboutPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/browse"
-              className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
             >
               Browse listings
             </Link>
             <Link
               href="/contact"
-              className="inline-flex h-12 items-center justify-center rounded-full bg-white/10 px-6 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-white/10 px-6 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
             >
               Contact us
             </Link>

@@ -15,7 +15,7 @@ export async function CategorySection({ categories }: CategorySectionProps) {
   return (
     <section
       id="categories"
-      className="w-full bg-[#FEF4F0]"
+      className="w-full scroll-mt-[60px] bg-[#FEF4F0]"
       aria-labelledby="categories-heading"
     >
       <div className="mx-auto max-w-7xl px-5 pt-10 sm:pt-14">
@@ -37,7 +37,7 @@ export async function CategorySection({ categories }: CategorySectionProps) {
             </p>
           </div>
           <Link
-            href="/categories"
+            href="/browse"
             className="group inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy sm:self-auto"
           >
             View all categories

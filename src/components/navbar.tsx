@@ -95,9 +95,10 @@ export function Navbar() {
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={item.href.includes("#") ? false : undefined}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "inline-flex h-11 items-center rounded-lg px-1 text-sm transition-[color,transform] duration-100 ease-out active:scale-[0.97]",
+                          "inline-flex h-11 items-center rounded-lg px-1 text-sm transition-[color,scale,transform] duration-100 ease-out active:scale-[0.97]",
                           focusRing,
                           active
                             ? "font-semibold text-burgundy"
@@ -140,7 +141,7 @@ export function Navbar() {
                   <Link
                     href="/signin"
                     className={cn(
-                      "inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-charcoal transition-[background-color,color,transform] duration-100 ease-out hover:bg-warm-ivory hover:text-burgundy active:scale-[0.97]",
+                      "inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-charcoal transition-[background-color,color,scale,transform] duration-100 ease-out hover:bg-warm-ivory hover:text-burgundy active:scale-[0.97]",
                       focusRing
                     )}
                   >
@@ -149,7 +150,7 @@ export function Navbar() {
                   <Link
                     href="/signup"
                     className={cn(
-                      "inline-flex h-11 items-center justify-center rounded-full bg-burgundy px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
+                      "inline-flex h-11 items-center justify-center rounded-full bg-burgundy px-5 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
                       focusRing
                     )}
                   >
@@ -167,7 +168,7 @@ export function Navbar() {
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               onClick={() => setMobileOpen((open) => !open)}
               className={cn(
-                "inline-flex size-11 items-center justify-center rounded-full text-charcoal transition-[background-color,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-95 lg:hidden",
+                "inline-flex size-11 items-center justify-center rounded-full text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-95 lg:hidden",
                 focusRing
               )}
             >
@@ -184,7 +185,7 @@ export function Navbar() {
             id="mobile-menu"
             aria-hidden={!mobileOpen}
             className={cn(
-              "absolute inset-x-0 top-full origin-top max-h-[calc(100dvh-60px)] overflow-y-auto bg-white px-5 pb-6 pt-1 shadow-[0_24px_48px_-20px_rgba(41,35,38,0.3)] transition-[opacity,transform,visibility] duration-200 ease-out lg:hidden",
+              "absolute inset-x-0 top-full origin-top max-h-[calc(100dvh-60px)] overflow-y-auto bg-white px-5 pb-6 pt-1 shadow-[0_24px_48px_-20px_rgba(41,35,38,0.3)] transition-[opacity,translate,scale,visibility] duration-200 ease-out motion-reduce:translate-y-0 motion-reduce:scale-100 lg:hidden",
               mobileOpen
                 ? "visible translate-y-0 opacity-100"
                 : "pointer-events-none invisible -translate-y-2 opacity-0"
@@ -198,10 +199,11 @@ export function Navbar() {
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={item.href.includes("#") ? false : undefined}
                         onClick={closeMobile}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex h-12 items-center rounded-xl px-3 text-base transition-[background-color,color,transform] duration-100 ease-out active:scale-[0.99]",
+                          "flex h-12 items-center rounded-xl px-3 text-base transition-[background-color,color,scale,transform] duration-100 ease-out active:scale-[0.99]",
                           focusRing,
                           active
                             ? "bg-warm-ivory font-semibold text-burgundy"
@@ -242,7 +244,7 @@ export function Navbar() {
                 <button
                   type="submit"
                   className={cn(
-                    "h-12 shrink-0 rounded-xl bg-burgundy px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
+                    "h-12 shrink-0 rounded-xl bg-burgundy px-4 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.97]",
                     focusRing
                   )}
                 >
@@ -279,9 +281,10 @@ export function Navbar() {
                         <li key={item.href}>
                           <Link
                             href={item.href}
+                            prefetch={false}
                             onClick={closeMobile}
                             className={cn(
-                              "flex h-12 items-center gap-3 rounded-xl px-3 text-base font-medium text-charcoal transition-[background-color,color,transform] duration-100 ease-out hover:bg-white hover:text-burgundy active:scale-[0.99]",
+                              "flex h-12 items-center gap-3 rounded-xl px-3 text-base font-medium text-charcoal transition-[background-color,color,scale,transform] duration-100 ease-out hover:bg-white hover:text-burgundy active:scale-[0.99]",
                               focusRing
                             )}
                           >
@@ -296,7 +299,7 @@ export function Navbar() {
                         type="button"
                         onClick={handleMobileLogout}
                         className={cn(
-                          "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-white active:scale-[0.99]",
+                          "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white active:scale-[0.99]",
                           focusRing
                         )}
                       >
@@ -312,7 +315,7 @@ export function Navbar() {
                     href="/signin"
                     onClick={closeMobile}
                     className={cn(
-                      "inline-flex h-12 items-center justify-center rounded-xl border border-burgundy/25 bg-white text-base font-semibold text-burgundy transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/5 active:scale-[0.98]",
+                      "inline-flex h-12 items-center justify-center rounded-xl border border-burgundy/25 bg-white text-base font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/5 active:scale-[0.98]",
                       focusRing
                     )}
                   >
@@ -322,7 +325,7 @@ export function Navbar() {
                     href="/signup"
                     onClick={closeMobile}
                     className={cn(
-                      "inline-flex h-12 items-center justify-center rounded-xl bg-burgundy text-base font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98]",
+                      "inline-flex h-12 items-center justify-center rounded-xl bg-burgundy text-base font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98]",
                       focusRing
                     )}
                   >

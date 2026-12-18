@@ -152,7 +152,7 @@ export function ContactForm() {
         </p>
         <button
           type="submit"
-          className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-burgundy px-7 text-sm font-semibold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+          className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-burgundy px-7 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
         >
           Send message
         </button>

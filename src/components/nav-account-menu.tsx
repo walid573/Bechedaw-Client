@@ -25,82 +25,103 @@ export const accountIcons: Record<AccountIcon, typeof LayoutDashboard> = {
 }
 
 const menuItemClass =
-  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm font-medium text-charcoal transition-[background-color,color,transform] duration-100 ease-out hover:bg-warm-ivory hover:text-burgundy focus-visible:bg-warm-ivory focus-visible:text-burgundy focus-visible:outline-none active:scale-[0.98]"
+  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm font-medium text-charcoal transition-[background-color,color,scale,transform] duration-100 ease-out hover:bg-warm-ivory hover:text-burgundy focus-visible:bg-warm-ivory focus-visible:text-burgundy focus-visible:outline-none active:scale-[0.98]"
 
 export function AccountMenu({ user }: { user: AppUser }) {
   const router = useRouter()
   const { logout } = useAuth()
   const [open, setOpen] = React.useState(false)
+  const pendingFocus = React.useRef<"first" | "last" | null>(null)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const menuRef = React.useRef<HTMLDivElement>(null)
 
+  // Move focus into the menu after it opens via keyboard.
+  React.useEffect(() => {
+    if (!open || !pendingFocus.current) return
+    const position = pendingFocus.current
+    pendingFocus.current = null
+    const frame = window.requestAnimationFrame(() => {
+      const items = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')
+      if (!items?.length) return
+      items[position === "first" ? 0 : items.length - 1].focus()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [open])
+
+  // Close on outside pointer down, and on Escape from anywhere while open.
   React.useEffect(() => {
     if (!open) return
     const onPointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
     }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
     document.addEventListener("pointerdown", onPointerDown)
-    return () => document.removeEventListener("pointerdown", onPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
   }, [open])
 
   const links = getAccountLinks(user.role)
   const firstName = user.name.split(" ")[0] || user.name
-
-  function focusItem(position: "first" | "last") {
-    window.requestAnimationFrame(() => {
-      const items = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')
-      if (!items || items.length === 0) return
-      items[position === "first" ? 0 : items.length - 1].focus()
-    })
-  }
 
   function handleTriggerClick(event: React.MouseEvent<HTMLButtonElement>) {
     if (open) {
       setOpen(false)
       return
     }
-    setOpen(true)
     // Keyboard activation (Enter/Space) reports detail 0; move focus into the menu.
-    if (event.detail === 0) focusItem("first")
+    if (event.detail === 0) pendingFocus.current = "first"
+    setOpen(true)
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (open) return
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      pendingFocus.current = event.key === "ArrowDown" ? "first" : "last"
+      setOpen(true)
+    }
+  }
+
+  function handleMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!open) return
     const items = Array.from(
       menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []
     )
-    const currentIndex = items.indexOf(document.activeElement as HTMLElement)
+    if (items.length === 0) return
 
-    if (event.key === "Escape" && open) {
-      event.preventDefault()
+    if (event.key === "Tab") {
       setOpen(false)
-      triggerRef.current?.focus()
       return
     }
 
-    if (!open) return
-
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (items.length === 0) return
-      event.preventDefault()
-      if (!menuRef.current?.contains(document.activeElement)) {
-        items[event.key === "ArrowDown" ? 0 : items.length - 1].focus()
-        return
-      }
-      const delta = event.key === "ArrowDown" ? 1 : -1
-      items[(currentIndex + delta + items.length) % items.length].focus()
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") {
       return
     }
 
-    if (currentIndex === -1) return
+    event.preventDefault()
+    const active = document.activeElement
+    const currentIndex = items.indexOf(active as HTMLElement)
+
+    if (currentIndex === -1) {
+      items[event.key === "ArrowUp" || event.key === "End" ? items.length - 1 : 0].focus()
+      return
+    }
     if (event.key === "Home") {
-      event.preventDefault()
       items[0].focus()
     } else if (event.key === "End") {
-      event.preventDefault()
       items[items.length - 1].focus()
-    } else if (event.key === "Tab") {
-      setOpen(false)
+    } else {
+      const delta = event.key === "ArrowDown" ? 1 : -1
+      items[(currentIndex + delta + items.length) % items.length].focus()
     }
   }
 
@@ -111,7 +132,7 @@ export function AccountMenu({ user }: { user: AppUser }) {
   }
 
   return (
-    <div ref={containerRef} className="relative" onKeyDown={handleKeyDown}>
+    <div ref={containerRef} className="relative" onKeyDown={handleMenuKeyDown}>
       <button
         ref={triggerRef}
         type="button"
@@ -120,7 +141,8 @@ export function AccountMenu({ user }: { user: AppUser }) {
         aria-controls="account-menu"
         aria-label={`Account menu for ${user.name}`}
         onClick={handleTriggerClick}
-        className="inline-flex h-11 items-center gap-1.5 rounded-full border border-charcoal/10 bg-white pl-1.5 pr-2.5 text-charcoal transition-[border-color,background-color,transform] duration-100 ease-out hover:border-burgundy/30 hover:bg-warm-ivory/60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+        onKeyDown={handleTriggerKeyDown}
+        className="inline-flex h-11 items-center gap-1.5 rounded-full border border-charcoal/10 bg-white pl-1.5 pr-2.5 text-charcoal transition-[border-color,background-color,scale,transform] duration-100 ease-out hover:border-burgundy/30 hover:bg-warm-ivory/60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
       >
         <Image
           src={user.image}
@@ -135,7 +157,7 @@ export function AccountMenu({ user }: { user: AppUser }) {
         </span>
         <ChevronDown
           className={cn(
-            "size-4 text-charcoal/55 transition-transform duration-150 ease-out",
+            "size-4 text-charcoal/55 transition-[rotate] duration-150 ease-out",
             open && "rotate-180"
           )}
           aria-hidden="true"
@@ -148,11 +170,12 @@ export function AccountMenu({ user }: { user: AppUser }) {
         role="menu"
         aria-label="Account menu"
         aria-hidden={!open}
+        inert={!open}
         className={cn(
-          "absolute right-0 top-[calc(100%+10px)] z-50 w-64 origin-top-right rounded-2xl bg-white p-1.5 shadow-[0_24px_48px_-18px_rgba(41,35,38,0.3)] transition-[opacity,transform,visibility] duration-200 ease-out",
+          "absolute right-0 top-[calc(100%+10px)] z-50 w-64 origin-top-right rounded-2xl bg-white p-1.5 shadow-[0_24px_48px_-18px_rgba(41,35,38,0.3)] transition-[opacity,translate,scale] duration-200 ease-out motion-reduce:translate-y-0 motion-reduce:scale-100",
           open
-            ? "visible translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none invisible -translate-y-1 scale-[0.97] opacity-0"
+            ? "translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0"
         )}
       >
         <div className="mb-1 flex items-center gap-3 rounded-xl bg-warm-ivory/70 p-2.5">
@@ -178,6 +201,7 @@ export function AccountMenu({ user }: { user: AppUser }) {
               key={item.href}
               href={item.href}
               role="menuitem"
+              prefetch={false}
               tabIndex={open ? 0 : -1}
               onClick={() => setOpen(false)}
               className={menuItemClass}
