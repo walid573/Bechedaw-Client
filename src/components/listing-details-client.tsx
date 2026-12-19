@@ -7,6 +7,7 @@ import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-r
 import { useAuth } from "@/components/auth-provider"
 import { toast } from "@/components/ui/toast"
 import { createOrder } from "@/lib/api/orders"
+import { addBuyerWishlist, removeBuyerWishlist } from "@/lib/api/buyer"
 import type { Listing } from "@/lib/types"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
@@ -21,8 +22,48 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
   const [isSaved, setIsSaved] = React.useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
   const [isCreatingOrder, setIsCreatingOrder] = React.useState(false)
+  const [isWishlistPending, setIsWishlistPending] = React.useState(false)
   const [buyError, setBuyError] = React.useState<string | null>(null)
   const submittingRef = React.useRef(false)
+
+  async function handleToggleWishlist() {
+    if (isWishlistPending) return
+    if (!isDatabaseListing) {
+      toast.add({
+        title: "Demo listing",
+        description: "Browse live marketplace listings to save items to your wishlist.",
+        type: "info",
+      })
+      return
+    }
+    if (hydrated && !user) {
+      router.push(`/signin?next=${encodeURIComponent(`/listing/${listing.id}`)}`)
+      return
+    }
+    setIsWishlistPending(true)
+    try {
+      if (isSaved) {
+        const res = await removeBuyerWishlist(listing.id)
+        if (res.body.success) {
+          setIsSaved(false)
+          toast.add({ title: "Removed from wishlist", type: "success" })
+        }
+      } else {
+        const res = await addBuyerWishlist(listing.id)
+        if (res.body.success) {
+          setIsSaved(true)
+          toast.add({ title: "Saved to wishlist", type: "success" })
+        } else if (res.status === 409) {
+          setIsSaved(true)
+          toast.add({ title: "Already in wishlist", type: "info" })
+        } else {
+          toast.add({ title: "Wishlist error", description: res.body.message, type: "error" })
+        }
+      }
+    } finally {
+      setIsWishlistPending(false)
+    }
+  }
 
   const sellerName = listing.sellerName ?? "Rahim Ahmed"
   const sellerAvatar = listing.sellerImage ?? "/hero-lifestyle.jpg"
@@ -110,7 +151,8 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
           />
           <button
             type="button"
-            onClick={() => setIsSaved((s) => !s)}
+            disabled={isWishlistPending}
+            onClick={() => void handleToggleWishlist()}
             className={cn(
               "absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors hover:text-burgundy",
               isSaved ? "text-burgundy" : "text-charcoal/60"
@@ -252,10 +294,12 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
             )}
             <button
               type="button"
-              onClick={() => setIsSaved((s) => !s)}
-              className="w-full flex items-center justify-center gap-2 py-3.5 border border-charcoal/15 bg-white text-charcoal font-semibold rounded-xl hover:bg-charcoal/5 transition-colors"
+              disabled={isWishlistPending}
+              onClick={() => void handleToggleWishlist()}
+              className="w-full flex items-center justify-center gap-2 py-3.5 border border-charcoal/15 bg-white text-charcoal font-semibold rounded-xl hover:bg-charcoal/5 transition-colors disabled:opacity-60"
             >
-              Add to Wishlist <Heart className={cn("size-4", isSaved && "fill-current text-burgundy")} />
+              {isSaved ? "Saved in Wishlist" : "Add to Wishlist"}{" "}
+              <Heart className={cn("size-4", isSaved && "fill-current text-burgundy")} />
             </button>
           </div>
         </div>

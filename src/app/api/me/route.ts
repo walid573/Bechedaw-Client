@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
 import { backendRequest } from "@/lib/api/server"
-import type { MarketplaceProfile } from "@/app/api/me/route"
+import type { BuyerMarketplaceProfile } from "@/lib/api/buyer"
 
 export async function GET() {
-  const { status, body } = await backendRequest<{ user: MarketplaceProfile }>("/api/v1/me")
+  const { status, body } = await backendRequest<{ user: BuyerMarketplaceProfile }>("/api/v1/me")
   return NextResponse.json(body, { status })
 }
 
@@ -22,7 +22,7 @@ export async function PATCH(request: Request) {
     )
   }
 
-  const { status, body } = await backendRequest<{ user: MarketplaceProfile }>(
+  const { status, body } = await backendRequest<{ user: BuyerMarketplaceProfile }>(
     "/api/v1/me",
     {
       method: "PATCH",
