@@ -214,6 +214,7 @@ export function SellerOverview({ data }: { data: SellerDashboardData }) {
                     alt={listing.imageAlt}
                     fill
                     sizes="64px"
+                    unoptimized={listing.image.toLowerCase().endsWith(".svg")}
                     className="object-cover"
                   />
                 </div>

@@ -64,6 +64,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         image: sessionUser.image || "/avatar-demo.svg",
         role: normalizeRole(sessionMeta?.role),
         sellerStatus: normalizeSellerStatus(sessionMeta?.sellerStatus),
+        emailVerified:
+          typeof (sessionUser as { emailVerified?: unknown })?.emailVerified === "boolean"
+            ? (sessionUser as { emailVerified: boolean }).emailVerified
+            : undefined,
       }
     : null
 

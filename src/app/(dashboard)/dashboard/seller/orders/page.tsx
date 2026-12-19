@@ -1,0 +1,26 @@
+import type { Metadata } from "next"
+import { DashboardError } from "@/components/dashboard/dashboard-error"
+import { SellerOrders } from "@/components/dashboard/seller-orders"
+import { SellerShell } from "@/components/dashboard/seller-shell"
+import { getSellerOrders } from "@/lib/data/seller-orders"
+
+export const metadata: Metadata = {
+  title: "Orders — Seller Hub — Bechedaw",
+  description: "Track payments and deliveries for orders placed on your Bechedaw listings.",
+}
+
+export default async function SellerOrdersPage() {
+  const response = await getSellerOrders()
+
+  if (!response.success) {
+    return <DashboardError message={response.message} />
+  }
+
+  const { data } = response
+
+  return (
+    <SellerShell profile={data.profile}>
+      <SellerOrders orders={data.orders} />
+    </SellerShell>
+  )
+}

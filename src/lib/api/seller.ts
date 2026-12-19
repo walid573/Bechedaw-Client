@@ -1,23 +1,24 @@
 import type { ApiResponse } from "@/lib/api/types"
 
 /**
- * Seller dashboard API contract.
+ * Seller dashboard API contract and receiving types.
  *
- * Only the receiving types live here — no requests are wired yet.
- * `src/lib/data/seller-dashboard.ts` returns sample data behind this exact
- * shape, so swapping it for the real endpoint needs no UI changes.
- */
-
-/**
- * TODO(api): confirm the final Express routes.
- * The documented seller listing endpoint already exists in the API docs;
- * the dashboard summary endpoint is proposed and not implemented server-side.
+ * Implemented by bechedaw-server:
+ *   GET  /api/v1/sellers/me/dashboard
+ *   GET  /api/v1/sellers/me/listings?status=&page=&limit=
+ *   GET  /api/v1/sellers/me/orders?status=&page=&limit=
+ *   POST /api/v1/orders/:id/deliver
+ *
+ * `src/lib/data/seller-*.ts` call these through the server-side bridge in
+ * `src/lib/api/server.ts` and return the envelope unchanged.
  */
 export const SELLER_API_ENDPOINTS = {
   dashboard: "/api/v1/sellers/me/dashboard",
   /** Query params per docs: `status`, `page`, `limit`. */
   listings: "/api/v1/sellers/me/listings",
   orders: "/api/v1/sellers/me/orders",
+  profile: "/api/v1/sellers/me/profile",
+  avatarUpload: "/api/v1/uploads/avatars",
 } as const
 
 /* -------------------------------------------------------------------------- */
@@ -27,11 +28,49 @@ export const SELLER_API_ENDPOINTS = {
 export interface SellerProfile {
   id: string
   name: string
-  /** Short display location, e.g. "Dhaka, BD". */
+  email: string
+  phone: string
+  /** City stored on the profile, e.g. "Dhaka". */
+  city: string
+  /** Short bio shown on the marketplace profile. */
+  bio: string
+  /** Display location, e.g. "Dhaka, BD". */
   location: string
   avatar: string
   memberSince?: string
+  sellerStatus?: "none" | "pending" | "approved" | "rejected"
+  accountStatus?: "active" | "banned"
+  language?: "en" | "bn"
+  currency?: "BDT" | "USD"
 }
+
+/** Editable fields for `PATCH /api/v1/sellers/me/profile`. */
+export interface SellerProfileUpdate {
+  name?: string
+  phone?: string
+  city?: string
+  bio?: string
+  language?: "en" | "bn"
+  currency?: "BDT" | "USD"
+  /** Empty string clears the custom avatar. */
+  image?: string
+}
+
+export interface SellerProfileData {
+  profile: SellerProfile
+}
+
+export type SellerProfileResponse = ApiResponse<SellerProfileData>
+
+/** Returned by `POST /api/v1/uploads/avatars`. */
+export interface AvatarUploadData {
+  /** Root-relative path served by the backend. */
+  path: string
+  /** Absolute URL suitable for storing as the profile image. */
+  url: string
+}
+
+export type AvatarUploadResponse = ApiResponse<AvatarUploadData>
 
 /* -------------------------------------------------------------------------- */
 /* KPIs                                                                        */
@@ -154,6 +193,59 @@ export interface SellerListingsData {
 }
 
 export type SellerListingsResponse = ApiResponse<SellerListingsData>
+
+/* -------------------------------------------------------------------------- */
+/* Orders page                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Full order row returned by `GET /sellers/me/orders`: the order snapshot plus
+ * the listing and buyer it belongs to. Includes every status.
+ */
+export interface SellerOrderRow {
+  id: string
+  /** Human-readable order number, e.g. "ORD-8421". */
+  orderNumber: string
+  status: SellerOrderStatus
+  amount: number
+  currency: "BDT"
+  /** ISO-8601 timestamp. */
+  placedAt: string
+  paidAt: string | null
+  deliveredAt: string | null
+  cancelledAt: string | null
+  listing: {
+    id: string
+    title: string
+    category: string | null
+    image: string
+    imageAlt: string
+    /** Public `/listing/[id]` slug while the listing is live; otherwise null. */
+    publicId: string | null
+  }
+  buyer: {
+    id: string
+    name: string
+  }
+}
+
+export interface SellerOrdersData {
+  profile: SellerProfile
+  orders: SellerOrderRow[]
+}
+
+export type SellerOrdersResponse = ApiResponse<SellerOrdersData>
+
+/** Data returned by `POST /orders/:id/deliver`. */
+export interface DeliveredOrder {
+  id: string
+  orderNumber: string
+  status: "delivered"
+  /** ISO-8601 timestamp of when the seller marked the order delivered. */
+  deliveredAt: string
+}
+
+export type DeliverOrderResponse = ApiResponse<DeliveredOrder>
 
 /* -------------------------------------------------------------------------- */
 /* Dashboard payload                                                           */

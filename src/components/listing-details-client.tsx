@@ -15,6 +15,9 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
   const [isSaved, setIsSaved] = React.useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
 
+  const sellerName = listing.sellerName ?? "Rahim Ahmed"
+  const sellerAvatar = listing.sellerImage ?? "/hero-lifestyle.jpg"
+
   const galleryImages = [
     listing.image,
     "/listing-phone.jpg",
@@ -34,6 +37,7 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
             alt={listing.imageAlt}
             fill
             priority
+            loading="eager"
             sizes="(max-width: 1024px) 100vw, 60vw"
             className="object-cover transition-all duration-300"
           />
@@ -74,7 +78,8 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
         <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
           <h2 className="text-base font-bold text-charcoal mb-3">About this product</h2>
           <p className="text-sm leading-relaxed text-charcoal/70">
-            {listing.title} with full storage and pristine performance. The device is in very good condition and has been carefully used. It is suitable for everyday photography, communication, entertainment, and productivity.
+            {listing.description ??
+              `${listing.title} with full storage and pristine performance. The device is in very good condition and has been carefully used. It is suitable for everyday photography, communication, entertainment, and productivity.`}
           </p>
           <button type="button" className="mt-3 text-xs font-semibold text-burgundy hover:underline">
             Read More
@@ -176,10 +181,17 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
           </span>
           <div className="flex items-center gap-4 mb-4">
             <div className="relative size-12 rounded-full overflow-hidden bg-burgundy/10 shrink-0">
-              <Image src="/hero-lifestyle.jpg" alt="Rahim Ahmed" fill className="object-cover" />
+              <Image
+                src={sellerAvatar}
+                alt={sellerName}
+                fill
+                sizes="48px"
+                unoptimized={sellerAvatar.startsWith("http")}
+                className="object-cover"
+              />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-charcoal">Rahim Ahmed</h3>
+              <h3 className="text-sm font-bold text-charcoal">{sellerName}</h3>
               <p className="text-xs text-charcoal/55">Individual Seller &middot; {listing.location} &middot; Member since 2025</p>
             </div>
           </div>

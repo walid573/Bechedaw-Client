@@ -11,6 +11,7 @@ export interface AppUser {
   role: UserRole
   /** Optional until the auth session exposes it (see GET /users/me in the API docs). */
   sellerStatus?: SellerStatus
+  emailVerified?: boolean
 }
 
 export interface Listing {
@@ -24,6 +25,10 @@ export interface Listing {
   image: string
   imageAlt: string
   tags?: string[]
+  /** Present for live DB listings loaded from the marketplace API. */
+  description?: string
+  sellerName?: string
+  sellerImage?: string
 }
 
 export interface Category {

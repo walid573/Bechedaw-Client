@@ -35,8 +35,8 @@ const SELLER_NAV_ITEMS: SellerNavItem[] = [
   { label: "Overview", href: "/dashboard/seller", icon: LayoutDashboard, ready: true },
   { label: "My Listings", href: "/dashboard/seller/listings", icon: Package, ready: true },
   { label: "Create Listing", href: "/listing/create", icon: PlusCircle, ready: true },
-  { label: "Orders", href: "/dashboard/seller/orders", icon: ShoppingBag, ready: false },
-  { label: "Profile", href: "/dashboard/seller/profile", icon: UserRound, ready: false },
+  { label: "Orders", href: "/dashboard/seller/orders", icon: ShoppingBag, ready: true },
+  { label: "Profile", href: "/dashboard/seller/profile", icon: UserRound, ready: true },
   { label: "Settings", href: "/dashboard/seller/settings", icon: Settings, ready: false },
 ]
 

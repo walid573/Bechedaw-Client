@@ -74,6 +74,7 @@ function ListingCard({ listing }: { listing: SellerListing }) {
           alt={listing.imageAlt}
           fill
           sizes="(min-width: 1280px) 360px, (min-width: 640px) 50vw, 100vw"
+          unoptimized={listing.image.toLowerCase().endsWith(".svg")}
           className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
         <div className="absolute left-3 top-3 rounded-full bg-white/95 p-1 shadow-[0_8px_20px_-10px_rgba(41,35,38,0.5)] backdrop-blur-sm">

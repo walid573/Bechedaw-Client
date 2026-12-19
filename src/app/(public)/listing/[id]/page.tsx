@@ -1,7 +1,9 @@
 import Link from "next/link"
 import { getListings, formatPrice } from "@/lib/data/listings"
+import { getPublicListingById } from "@/lib/data/public-listing"
 import { ListingDetailsClient } from "@/components/listing-details-client"
 import { ListingCard } from "@/components/listing-card"
+import type { Listing } from "@/lib/types"
 import { notFound } from "next/navigation"
 
 interface PageProps {
@@ -15,10 +17,19 @@ export async function generateStaticParams() {
   }))
 }
 
+/**
+ * Resolves the bundled demo catalogue first, then live DB listings from the
+ * Express API so seller-created listings open via `/listing/{id}`.
+ */
+async function findListing(id: string): Promise<Listing | null> {
+  const preset = (await getListings()).find((listing) => listing.id === id)
+  if (preset) return preset
+  return getPublicListingById(id)
+}
+
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params
-  const listings = await getListings()
-  const listing = listings.find((l) => l.id === id)
+  const listing = await findListing(id)
   if (!listing) return { title: "Listing Not Found — Bechedaw" }
   return {
     title: `${listing.title} — Bechedaw`,
@@ -28,13 +39,16 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function ListingPage({ params }: PageProps) {
   const { id } = await params
-  const listings = await getListings()
-  const listing = listings.find((l) => l.id === id)
-  const relatedListings = listings.filter((l) => l.id !== id).slice(0, 4)
+  const listing = await findListing(id)
 
   if (!listing) {
     notFound()
   }
+
+  const listings = await getListings()
+  const relatedListings = listings
+    .filter((item) => item.id !== listing.id && item.title !== listing.title)
+    .slice(0, 4)
 
   return (
     <div className="w-full bg-warm-ivory min-h-screen pb-20">
