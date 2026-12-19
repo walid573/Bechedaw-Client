@@ -14,11 +14,13 @@ import {
   authPrimaryButtonClass,
 } from "@/components/auth-page-shell"
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, isValidEmail } from "@/lib/auth"
+import { DASHBOARD_HOME } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 export default function SignInPage() {
   const router = useRouter()
   const { user, hydrated, login } = useAuth()
+  const role = user?.role
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
@@ -28,9 +30,10 @@ export default function SignInPage() {
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
 
+  // Already signed in: go straight to the dashboard for this role.
   React.useEffect(() => {
-    if (hydrated && user) router.replace("/")
-  }, [hydrated, user, router])
+    if (hydrated && role) router.replace(DASHBOARD_HOME[role])
+  }, [hydrated, role, router])
 
   function validateEmail(value: string): string | undefined {
     if (!value.trim()) return "Enter your email address."
@@ -62,7 +65,9 @@ export default function SignInPage() {
       setSubmitting(false)
       return
     }
-    router.replace("/")
+    // `/dashboard` resolves to the right dashboard for this account's role
+    // (seller → /dashboard/seller, buyer → /dashboard/buyer, admin → /dashboard/admin).
+    router.replace("/dashboard")
   }
 
   function fillDemo(demoEmail: string) {

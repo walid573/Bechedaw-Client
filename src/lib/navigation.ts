@@ -21,24 +21,33 @@ export interface AccountLink {
   icon: AccountIcon
 }
 
+/** Landing route for each role inside the role-guarded dashboard area. */
+export const DASHBOARD_HOME: Record<UserRole, string> = {
+  user: "/dashboard/buyer",
+  seller: "/dashboard/seller",
+  admin: "/dashboard/admin",
+}
+
+const DASHBOARD_LABELS: Record<UserRole, string> = {
+  user: "Buyer Dashboard",
+  seller: "Seller Dashboard",
+  admin: "Admin Dashboard",
+}
+
 /** Account menu links for the signed-in user's role. */
 export function getAccountLinks(role: UserRole): AccountLink[] {
-  const dashboard =
-    role === "seller"
-      ? { href: "/dashboard/seller", label: "Seller Dashboard", icon: "dashboard" as const }
-      : role === "admin"
-        ? { href: "/dashboard/admin", label: "Admin Dashboard", icon: "dashboard" as const }
-        : { href: "/dashboard/user", label: "Dashboard", icon: "dashboard" as const }
-
-  const links: AccountLink[] = [dashboard]
+  const base = DASHBOARD_HOME[role]
+  const links: AccountLink[] = [
+    { href: base, label: DASHBOARD_LABELS[role], icon: "dashboard" },
+  ]
 
   if (role === "seller") {
-    links.push({ href: "/dashboard/seller/listings", label: "My Listings", icon: "listings" })
+    links.push({ href: `${base}/listings`, label: "My Listings", icon: "listings" })
   }
 
   links.push(
-    { href: "/dashboard/user/orders", label: "My Orders", icon: "orders" },
-    { href: "/dashboard/user/settings", label: "Profile Settings", icon: "settings" }
+    { href: `${base}/orders`, label: "My Orders", icon: "orders" },
+    { href: `${base}/settings`, label: "Profile Settings", icon: "settings" }
   )
 
   return links

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { AppUser, UserRole } from "@/lib/types"
+import type { AppUser, SellerStatus, UserRole } from "@/lib/types"
 import { authClient } from "@/lib/auth-client"
 
 export type AuthResult = { ok: true } | { ok: false; error: string }
@@ -18,6 +18,15 @@ const AuthContext = React.createContext<AuthContextValue | undefined>(undefined)
 
 function normalizeRole(value: unknown): UserRole {
   return value === "seller" || value === "admin" ? value : "user"
+}
+
+function normalizeSellerStatus(value: unknown): SellerStatus | undefined {
+  return value === "none" ||
+    value === "pending" ||
+    value === "approved" ||
+    value === "rejected"
+    ? value
+    : undefined
 }
 
 function authErrorMessage(error: { code?: string; message?: string } | null): string {
@@ -44,13 +53,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession()
 
   const sessionUser = session?.user
+  const sessionMeta = sessionUser as
+    | { role?: unknown; sellerStatus?: unknown }
+    | undefined
   const user: AppUser | null = sessionUser
     ? {
         id: sessionUser.id,
         name: sessionUser.name,
         email: sessionUser.email,
         image: sessionUser.image || "/avatar-demo.svg",
-        role: normalizeRole((sessionUser as { role?: unknown }).role),
+        role: normalizeRole(sessionMeta?.role),
+        sellerStatus: normalizeSellerStatus(sessionMeta?.sellerStatus),
       }
     : null
 

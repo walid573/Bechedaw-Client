@@ -1,11 +1,16 @@
 export type UserRole = "user" | "seller" | "admin"
 
+/** Matches `SELLER_STATUSES` in bechedaw-server/src/models/user.ts. */
+export type SellerStatus = "none" | "pending" | "approved" | "rejected"
+
 export interface AppUser {
   id: string
   name: string
   email: string
   image: string
   role: UserRole
+  /** Optional until the auth session exposes it (see GET /users/me in the API docs). */
+  sellerStatus?: SellerStatus
 }
 
 export interface Listing {

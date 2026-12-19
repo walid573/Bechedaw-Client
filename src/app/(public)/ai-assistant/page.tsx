@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Send, Loader2, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +26,8 @@ export default function AIAssistantPage() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async (e?: React.FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
     if (!input.trim() || loading) return;
 
     const userMessage: Message = { role: "user", content: input };
@@ -122,7 +123,7 @@ export default function AIAssistantPage() {
                   {suggestedPrompts.map((prompt, i) => (
                     <button
                       key={i}
-                      onClick={() => handleSend(new React.FormEvent("submit"))}
+                      onClick={() => handleSend()}
                       className="text-left px-4 py-2 rounded-lg border border-burgundy/20 bg-white text-sm text-charcoal/70 hover:bg-burgundy/5 hover:border-burgundy/30 transition-colors"
                     >
                       {prompt}

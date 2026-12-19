@@ -1,3 +1,14 @@
+import { DashboardPlaceholder } from "@/components/dashboard/dashboard-placeholder"
+
+export const metadata = {
+  title: "Admin Dashboard — Bechedaw",
+}
+
 export default function AdminDashboard() {
-  return <div className="max-w-5xl mx-auto px-4 py-8">Admin Dashboard Content</div>;
+  return (
+    <DashboardPlaceholder
+      title="Admin dashboard"
+      description="We're still building the admin area — seller applications, listing approvals and platform stats will live here."
+    />
+  )
 }

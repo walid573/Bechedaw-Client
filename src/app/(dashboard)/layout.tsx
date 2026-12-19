@@ -1,41 +1,44 @@
-"use client";
+"use client"
 
-import * as React from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/components/auth-provider";
+import * as React from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
+import { DASHBOARD_HOME } from "@/lib/navigation"
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { user, hydrated } = useAuth();
+  const pathname = usePathname()
+  const router = useRouter()
+  const { user, hydrated } = useAuth()
 
-  // Redirect unauthenticated users to signin
-  if (!hydrated) {
-    return <div className="min-h-screen w-full h-screen bg-warm-ivory flex items-center justify-center">Loading...</div>;
+  const role = user?.role ?? null
+  const home = role ? DASHBOARD_HOME[role] : null
+  // Each role may only open its own dashboard section (admins → /dashboard/admin, etc.).
+  const inOwnSection = home !== null && (pathname === home || pathname.startsWith(`${home}/`))
+
+  React.useEffect(() => {
+    if (!hydrated) return
+
+    if (!role) {
+      router.replace("/signin")
+      return
+    }
+
+    if (!inOwnSection) {
+      router.replace(DASHBOARD_HOME[role])
+    }
+  }, [hydrated, role, inOwnSection, router])
+
+  if (!hydrated || !user || !inOwnSection) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-svh w-full items-center justify-center bg-warm-ivory"
+      >
+        <span className="text-sm text-charcoal/55">Loading your dashboard…</span>
+      </div>
+    )
   }
 
-  // Redirect to appropriate dashboard based on role
-  const getDashboardUrl = () => {
-    if (!user) return "/signin";
-
-    const role = user.role;
-    if (role === "seller" && user.sellerStatus === "approved") return "/dashboard/seller";
-    if (role === "admin") return "/dashboard/admin";
-    if (role === "user") return "/dashboard/user";
-
-    return "/signin";
-  };
-
-  // Only redirect if not already on dashboard page
-  React.useEffect(() => {
-    if (pathname.startsWith("/dashboard/") && user) return;
-    if (pathname === "/") return;
-
-    const dashboardUrl = getDashboardUrl();
-    if (pathname !== dashboardUrl) {
-      router.replace(dashboardUrl);
-    }
-  }, [pathname, user, router]);
-
-  return <main className="flex-1">{children}</main>;
+  return <>{children}</>
 }

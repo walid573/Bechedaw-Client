@@ -79,7 +79,7 @@ export default function SignUpPage() {
         setError(result.error)
         return
       }
-      router.replace("/")
+      router.replace("/dashboard")
     } catch {
       setError("Something went wrong. Please try again.")
     } finally {
