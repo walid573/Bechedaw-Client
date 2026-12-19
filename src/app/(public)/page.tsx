@@ -23,7 +23,7 @@ export default async function Home() {
       <HowItWorksSection />
       <WhyBechedawSection />
       <StartSellingSection />
-      <Footer />
+      
     </>
   )
 }

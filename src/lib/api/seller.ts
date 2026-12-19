@@ -15,6 +15,7 @@ import type { ApiResponse } from "@/lib/api/types"
  */
 export const SELLER_API_ENDPOINTS = {
   dashboard: "/api/v1/sellers/me/dashboard",
+  /** Query params per docs: `status`, `page`, `limit`. */
   listings: "/api/v1/sellers/me/listings",
   orders: "/api/v1/sellers/me/orders",
 } as const
@@ -113,6 +114,46 @@ export interface SellerListingSummary {
   image: string
   imageAlt: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* My Listings page                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Matches the `listings.condition` enum in bechedaw-server/src/models/listing.ts. */
+export const SELLER_LISTING_CONDITIONS = ["new", "like_new", "good", "fair"] as const
+
+export type SellerListingCondition = (typeof SELLER_LISTING_CONDITIONS)[number]
+
+/**
+ * Full seller-owned listing row, as returned by `GET /sellers/me/listings`
+ * (project-docs/04-API-DOCUMENTATION.md). Includes non-public statuses
+ * (pending / rejected / sold) that never appear in public browse responses.
+ */
+export interface SellerListing {
+  id: string
+  /** Public slug for `/listing/[id]`; only set while the listing is live. */
+  publicId: string | null
+  title: string
+  category: string
+  condition: SellerListingCondition
+  price: number
+  currency: "BDT"
+  status: SellerListingStatus
+  image: string
+  imageAlt: string
+  location: string | null
+  /** ISO-8601 timestamp. */
+  createdAt: string
+  /** Present when an admin rejected the listing. */
+  rejectionReason?: string | null
+}
+
+export interface SellerListingsData {
+  profile: SellerProfile
+  listings: SellerListing[]
+}
+
+export type SellerListingsResponse = ApiResponse<SellerListingsData>
 
 /* -------------------------------------------------------------------------- */
 /* Dashboard payload                                                           */
