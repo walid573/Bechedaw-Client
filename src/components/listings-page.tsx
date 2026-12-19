@@ -130,7 +130,8 @@ const sortOptions = [
 
 const toSlug = (value: string) => value.toLowerCase().trim().replace(/\s+/g, "-")
 
-export function ListingsPage() {
+export function ListingsPage({ initialListings }: { initialListings?: Listing[] }) {
+  const sourceListings = initialListings && initialListings.length > 0 ? initialListings : mockListings
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -147,7 +148,7 @@ export function ListingsPage() {
     const min = minRaw ? Number(minRaw) : null
     const max = maxRaw ? Number(maxRaw) : null
 
-    const result = mockListings.filter((l) => {
+    const result = sourceListings.filter((l) => {
       if (q && !`${l.title} ${l.category}`.toLowerCase().includes(q)) return false
 
       if (categories.length) {
@@ -178,7 +179,7 @@ export function ListingsPage() {
       default:
         return result // original order = recently added
     }
-  }, [searchParams, sort])
+  }, [searchParams, sort, sourceListings])
 
   function changeSort(value: string) {
     const params = new URLSearchParams(searchParams.toString())

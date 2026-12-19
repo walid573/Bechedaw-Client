@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { getListings, formatPrice } from "@/lib/data/listings"
+import { getListings, getPresetListings, formatPrice } from "@/lib/data/listings"
 import { getPublicListingById } from "@/lib/data/public-listing"
 import { ListingDetailsClient } from "@/components/listing-details-client"
 import { ListingCard } from "@/components/listing-card"
@@ -22,9 +22,9 @@ export async function generateStaticParams() {
  * Express API so seller-created listings open via `/listing/{id}`.
  */
 async function findListing(id: string): Promise<Listing | null> {
-  const preset = (await getListings()).find((listing) => listing.id === id)
-  if (preset) return preset
-  return getPublicListingById(id)
+  const live = await getPublicListingById(id)
+  if (live) return live
+  return getPresetListings().find((listing) => listing.id === id) ?? null
 }
 
 export async function generateMetadata({ params }: PageProps) {

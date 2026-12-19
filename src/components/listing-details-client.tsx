@@ -2,7 +2,11 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { Heart, MapPin, Clock, ShieldAlert, ArrowRight } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-react"
+import { useAuth } from "@/components/auth-provider"
+import { toast } from "@/components/ui/toast"
+import { createOrder } from "@/lib/api/orders"
 import type { Listing } from "@/lib/types"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
@@ -12,11 +16,74 @@ interface ListingDetailsClientProps {
 }
 
 export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
+  const router = useRouter()
+  const { user, hydrated } = useAuth()
   const [isSaved, setIsSaved] = React.useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
+  const [isCreatingOrder, setIsCreatingOrder] = React.useState(false)
+  const [buyError, setBuyError] = React.useState<string | null>(null)
+  const submittingRef = React.useRef(false)
 
   const sellerName = listing.sellerName ?? "Rahim Ahmed"
   const sellerAvatar = listing.sellerImage ?? "/hero-lifestyle.jpg"
+
+  const isDatabaseListing = /^[a-f\d]{24}$/i.test(listing.id)
+
+  async function handleBuyNow() {
+    if (submittingRef.current || isCreatingOrder) return
+    setBuyError(null)
+
+    if (!isDatabaseListing) {
+      const demoMessage =
+        "This is a demo preview item and cannot be ordered. Browse live marketplace listings to purchase."
+      setBuyError(demoMessage)
+      toast.add({
+        title: "Demo listing",
+        description: demoMessage,
+        type: "info",
+      })
+      return
+    }
+
+    if (hydrated && !user) {
+      const nextUrl = `/listing/${listing.id}`
+      router.push(`/signin?next=${encodeURIComponent(nextUrl)}`)
+      return
+    }
+
+    submittingRef.current = true
+    setIsCreatingOrder(true)
+
+    try {
+      const { status, body } = await createOrder(listing.id)
+
+      if (status === 401) {
+        const nextUrl = `/listing/${listing.id}`
+        router.push(`/signin?next=${encodeURIComponent(nextUrl)}`)
+        return
+      }
+
+      if (!body.success || !body.data?.id) {
+        const errorMessage = !body.success
+          ? body.error.code === "CONFLICT"
+            ? "An order is already pending for this listing. Check My Orders or try again later."
+            : body.message
+          : "Could not create your order. Please try again."
+        setBuyError(errorMessage)
+        toast.add({
+          title: "Unable to start checkout",
+          description: errorMessage,
+          type: "error",
+        })
+        return
+      }
+
+      router.push(`/checkout/${body.data.id}`)
+    } finally {
+      submittingRef.current = false
+      setIsCreatingOrder(false)
+    }
+  }
 
   const galleryImages = [
     listing.image,
@@ -159,11 +226,30 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
           <div className="space-y-3">
             <button
               type="button"
-              className="w-full flex items-center justify-center gap-2 py-3.5 bg-burgundy text-white font-semibold rounded-xl hover:bg-burgundy/90 transition-colors shadow-sm"
-              onClick={() => alert("Proceeding to secure checkout")}
+              disabled={isCreatingOrder || !hydrated}
+              onClick={handleBuyNow}
+              aria-busy={isCreatingOrder}
+              className="w-full flex items-center justify-center gap-2 py-3.5 bg-burgundy text-white font-semibold rounded-xl hover:bg-burgundy/90 transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
             >
-              Buy Now <ArrowRight className="size-4" />
+              {isCreatingOrder ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Creating Order…
+                </>
+              ) : (
+                <>
+                  Buy Now <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )}
             </button>
+            {buyError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-burgundy/15 bg-burgundy/5 px-3.5 py-2.5 text-xs font-medium leading-5 text-burgundy"
+              >
+                {buyError}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => setIsSaved((s) => !s)}

@@ -1,8 +1,9 @@
-"use client"
-
 import { Suspense } from "react"
 import { BrowseHeroSection } from "@/components/browse-hero-section"
 import { ListingsPage } from "@/components/listings-page"
+import { getListings } from "@/lib/data/listings"
+
+export const dynamic = "force-dynamic"
 
 function BrowseHeroSuspense() {
   return (
@@ -24,7 +25,8 @@ function BrowseHeroSuspense() {
   )
 }
 
-function ListingsSuspense() {
+async function ListingsSuspense() {
+  const initialListings = await getListings()
   return (
     <Suspense fallback={
       <div className="w-full bg-warm-ivory">
@@ -41,7 +43,7 @@ function ListingsSuspense() {
         </div>
       </div>
     }>
-      <ListingsPage />
+      <ListingsPage initialListings={initialListings} />
     </Suspense>
   )
 }

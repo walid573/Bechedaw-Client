@@ -8,6 +8,7 @@ import { getCategories } from "@/lib/data/categories"
 import { getListings } from "@/lib/data/listings"
 import { HeroSection } from "@/components/hero"
 
+export const dynamic = "force-dynamic"
 
 export default async function Home() {
   const [categories, listings] = await Promise.all([

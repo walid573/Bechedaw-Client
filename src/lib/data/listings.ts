@@ -1,4 +1,5 @@
 import type { Listing } from "@/lib/types"
+import { getPublicListings } from "@/lib/data/public-listing"
 
 /**
  * Mock data standing in for the listings database table.
@@ -96,8 +97,16 @@ const mockListings: Listing[] = [
   },
 ]
 
-/** Simulated async data fetch — swap for a database call when available. */
+/**
+ * Fetches active marketplace listings from the backend API, falling back to
+ * the bundled demo catalogue only if the backend is unavailable or empty.
+ */
 export async function getListings(): Promise<Listing[]> {
+  const live = await getPublicListings(24)
+  return live.length > 0 ? live : mockListings
+}
+
+export function getPresetListings(): Listing[] {
   return mockListings
 }
 

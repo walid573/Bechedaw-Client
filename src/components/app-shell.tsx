@@ -8,10 +8,11 @@ import { Footer } from "@/components/footer"
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const isAuthPage = pathname === "/signin" || pathname === "/signup"
+  const isCheckoutPage = pathname === "/checkout" || pathname.startsWith("/checkout/")
   // Dashboard routes bring their own app shell (sidebar / top bar) via the dashboard layout.
   const isDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/")
 
-  if (isAuthPage || isDashboard) return <>{children}</>
+  if (isAuthPage || isCheckoutPage || isDashboard) return <>{children}</>
 
   return (
     <>

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import {
@@ -17,8 +17,15 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, isValidEmail } from "@/lib/auth"
 import { DASHBOARD_HOME } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
-export default function SignInPage() {
+function getSafeNextPath(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null
+  return raw
+}
+
+function SignInContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextPath = getSafeNextPath(searchParams.get("next"))
   const { user, hydrated, login } = useAuth()
   const role = user?.role
   const [email, setEmail] = React.useState("")
@@ -30,10 +37,12 @@ export default function SignInPage() {
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
 
-  // Already signed in: go straight to the dashboard for this role.
+  // Already signed in: go to intended `next` path if safe, else dashboard for this role.
   React.useEffect(() => {
-    if (hydrated && role) router.replace(DASHBOARD_HOME[role])
-  }, [hydrated, role, router])
+    if (hydrated && role) {
+      router.replace(nextPath ?? DASHBOARD_HOME[role])
+    }
+  }, [hydrated, role, nextPath, router])
 
   function validateEmail(value: string): string | undefined {
     if (!value.trim()) return "Enter your email address."
@@ -65,9 +74,7 @@ export default function SignInPage() {
       setSubmitting(false)
       return
     }
-    // `/dashboard` resolves to the right dashboard for this account's role
-    // (seller → /dashboard/seller, buyer → /dashboard/buyer, admin → /dashboard/admin).
-    router.replace("/dashboard")
+    router.replace(nextPath ?? "/dashboard")
   }
 
   function fillDemo(demoEmail: string) {
@@ -261,5 +268,19 @@ export default function SignInPage() {
         </p>
       </div>
     </AuthPageShell>
+  )
+}
+
+export default function SignInPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-svh items-center justify-center bg-warm-ivory text-sm text-charcoal/55">
+          Loading sign-in…
+        </div>
+      }
+    >
+      <SignInContent />
+    </React.Suspense>
   )
 }
