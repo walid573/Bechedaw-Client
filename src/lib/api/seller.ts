@@ -19,6 +19,9 @@ export const SELLER_API_ENDPOINTS = {
   orders: "/api/v1/sellers/me/orders",
   profile: "/api/v1/sellers/me/profile",
   avatarUpload: "/api/v1/uploads/avatars",
+  listingCreate: "/api/v1/listings",
+  listingImageUpload: "/api/v1/uploads/listings",
+  categories: "/api/v1/categories",
 } as const
 
 /* -------------------------------------------------------------------------- */
@@ -260,3 +263,191 @@ export interface SellerDashboardData {
 }
 
 export type SellerDashboardResponse = ApiResponse<SellerDashboardData>
+
+/* -------------------------------------------------------------------------- */
+/* Listing creation                                                           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Fields accepted by `POST /api/v1/listings`.
+ * Only these fields are forwarded to the backend; `sellerId` and `status`
+ * are server-controlled and never accepted from the client.
+ */
+export interface CreateListingRequest {
+  /** MongoDB ObjectId of the category (not a slug). */
+  categoryId: string
+  title: string
+  description: string
+  price: number
+  condition: "new" | "like_new" | "good" | "fair"
+  images?: string[]
+  location?: string
+}
+
+export interface CreateListingData {
+  id: string
+  status: "pending" | "active" | "rejected" | "sold"
+}
+
+export type CreateListingResponse = ApiResponse<CreateListingData>
+
+/* -------------------------------------------------------------------------- */
+/* Listing image upload                                                       */
+/* -------------------------------------------------------------------------- */
+
+/** Returned by `POST /api/v1/uploads/listings`. */
+export interface ListingImageUploadData {
+  /** Cloudinary secure HTTPS URL. */
+  secure_url: string
+  /** Server-controlled Cloudinary public_id. */
+  public_id: string
+}
+
+export type ListingImageUploadResponse = ApiResponse<ListingImageUploadData>
+
+/* -------------------------------------------------------------------------- */
+/* Categories                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Category summary used by the UI. `id` is the MongoDB `_id` string returned
+ * by `GET /api/v1/categories` (never a slug).
+ */
+export interface CategorySummary {
+  id: string
+  name: string
+}
+
+export type CategoriesResponse = ApiResponse<CategorySummary[]>
+
+/**
+ * Raw category shape returned by the backend. The backend returns lean Mongo
+ * documents whose primary key is `_id`; older/mocked payloads may use `id`.
+ */
+interface RawCategory {
+  _id?: string | { toString(): string }
+  id?: string
+  name: string
+}
+
+/**
+ * Normalizes backend categories into `{ id, name }`, preserving the exact
+ * MongoDB `_id` string as `id`. Drops malformed entries and never falls back
+ * to a slug.
+ */
+export function normalizeCategories(raw: unknown): CategorySummary[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map((item): CategorySummary | null => {
+      if (!item || typeof item !== "object") return null
+      const c = item as RawCategory
+      const id = c._id !== undefined ? String(c._id) : c.id !== undefined ? String(c.id) : ""
+      if (!id || typeof c.name !== "string") return null
+      return { id, name: c.name }
+    })
+    .filter((c): c is CategorySummary => c !== null)
+}
+
+/* -------------------------------------------------------------------------- */
+/* Listing creation API client                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Calls the frontend proxy `POST /api/listings`, which forwards to the
+ * Express backend. Returns the raw status and parsed envelope so the caller
+ * can distinguish 201 from 400/403/500 without leaking backend details.
+ */
+export async function createListing(
+  payload: CreateListingRequest,
+): Promise<{ status: number; body: CreateListingResponse }> {
+  const res = await fetch("/api/listings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  const body = (await res.json().catch(() => null)) as CreateListingResponse | null
+  return {
+    status: res.status,
+    body:
+      body ??
+      { success: false, message: "Request failed.", error: { code: "UNKNOWN_ERROR" } },
+  }
+}
+
+/**
+ * Calls the frontend proxy `POST /api/uploads/listings` for a single image.
+ * Returns the raw status and parsed envelope.
+ */
+export async function uploadListingImage(
+  image: string,
+): Promise<{ status: number; body: ListingImageUploadResponse }> {
+  const res = await fetch("/api/uploads/listings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image }),
+  })
+  const body = (await res.json().catch(() => null)) as ListingImageUploadResponse | null
+  return {
+    status: res.status,
+    body:
+      body ??
+      { success: false, message: "Upload failed.", error: { code: "UNKNOWN_ERROR" } },
+  }
+}
+
+/**
+ * Calls the frontend proxy `GET /api/categories` to load real categories.
+ * Handles the `{ success, data }` envelope and normalizes each backend
+ * document's `_id` to `id` so the exact MongoDB ObjectId flows through to
+ * the dropdown value and the listing submission payload.
+ */
+export async function fetchCategories(): Promise<{ status: number; body: CategoriesResponse }> {
+  const res = await fetch("/api/categories", { cache: "no-store" })
+  const parsed = (await res.json().catch(() => null)) as
+    | { success?: boolean; message?: string; data?: unknown; error?: { code?: string; details?: Record<string, unknown> } }
+    | null
+
+  if (!parsed || typeof parsed !== "object") {
+    return {
+      status: res.status,
+      body: {
+        success: false,
+        message: "Request failed.",
+        error: { code: "UNKNOWN_ERROR" },
+      },
+    }
+  }
+
+  if (!parsed.success || !Array.isArray(parsed.data)) {
+    return {
+      status: res.status,
+      body: {
+        success: false,
+        message: parsed.message ?? "Failed to load categories.",
+        error: { code: parsed.error?.code ?? "UPSTREAM_ERROR", details: parsed.error?.details },
+      },
+    }
+  }
+
+  const categories = normalizeCategories(parsed.data)
+
+  if (categories.length === 0) {
+    return {
+      status: res.status,
+      body: {
+        success: false,
+        message: "No categories are available right now.",
+        error: { code: "EMPTY_CATEGORIES" },
+      },
+    }
+  }
+
+  return {
+    status: res.status,
+    body: {
+      success: true,
+      message: parsed.message ?? "Categories retrieved",
+      data: categories,
+    },
+  }
+}

@@ -24,9 +24,13 @@ export interface Listing {
   location: string
   image: string
   imageAlt: string
+  /** Validated gallery images belonging to this listing only. */
+  images?: string[]
   tags?: string[]
   /** Present for live DB listings loaded from the marketplace API. */
   description?: string
+  /** Real seller profile id for DB listings (absent on demo listings). */
+  sellerId?: string
   sellerName?: string
   sellerImage?: string
 }

@@ -71,7 +71,7 @@ export default async function ListingPage({ params }: PageProps) {
           </span>
         </nav>
 
-        <ListingDetailsClient listing={listing} />
+        <ListingDetailsClient key={listing.id} listing={listing} />
 
         {/* You may also like */}
         <section className="mt-16">

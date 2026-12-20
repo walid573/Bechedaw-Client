@@ -1,4 +1,5 @@
 import type { Listing } from "@/lib/types"
+import { isSafeImageUrl } from "@/lib/utils"
 
 /**
  * Server-side lookup of a live (active) listing in the marketplace database
@@ -39,7 +40,10 @@ interface PublicListingRecord {
   category?: { name?: unknown } | null
   categoryId?: { name?: unknown } | string | null
   seller?: { name?: unknown; image?: unknown } | null
-  sellerId?: { name?: unknown; image?: unknown } | string | null
+  sellerId?:
+    | { _id?: unknown; id?: unknown; name?: unknown; image?: unknown }
+    | string
+    | null
 }
 
 function asString(value: unknown): string | null {
@@ -53,11 +57,11 @@ function normalizePublicListing(record: PublicListingRecord): Listing | null {
 
   if (!id || !title || price === null || record.status !== "active") return null
 
-  const images = Array.isArray(record.images) ? record.images : []
-  const image =
-    images
-      .map((value) => asString(value))
-      .find((value): value is string => value !== null) ?? PLACEHOLDER_IMAGE
+  const images = (Array.isArray(record.images) ? record.images : [])
+    .map((value) => asString(value))
+    .filter((value): value is string => value !== null && isSafeImageUrl(value))
+
+  const image = images[0] ?? PLACEHOLDER_IMAGE
 
   const category =
     asString(record.category?.name) ??
@@ -71,6 +75,9 @@ function normalizePublicListing(record: PublicListingRecord): Listing | null {
 
   const populatedSeller =
     typeof record.sellerId === "object" && record.sellerId !== null ? record.sellerId : null
+  const sellerId = populatedSeller
+    ? (asString(populatedSeller._id) ?? asString(populatedSeller.id))
+    : asString(record.sellerId)
   const sellerName = asString(record.seller?.name) ?? asString(populatedSeller?.name)
   const sellerImage = asString(record.seller?.image) ?? asString(populatedSeller?.image)
 
@@ -84,7 +91,9 @@ function normalizePublicListing(record: PublicListingRecord): Listing | null {
     location: asString(record.location) ?? "Bangladesh",
     image,
     imageAlt: title,
+    images: images.length > 0 ? images : undefined,
     description: asString(record.description) ?? undefined,
+    sellerId: sellerId ?? undefined,
     sellerName: sellerName ?? undefined,
     sellerImage: sellerImage ?? undefined,
   }

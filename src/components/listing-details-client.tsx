@@ -10,7 +10,9 @@ import { createOrder } from "@/lib/api/orders"
 import { addBuyerWishlist, removeBuyerWishlist } from "@/lib/api/buyer"
 import type { Listing } from "@/lib/types"
 import { formatPrice } from "@/lib/data/listings"
-import { cn } from "@/lib/utils"
+import { cn, isSafeImageUrl } from "@/lib/utils"
+
+const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
 
 interface ListingDetailsClientProps {
   listing: Listing
@@ -126,13 +128,21 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
     }
   }
 
-  const galleryImages = [
-    listing.image,
-    "/listing-phone.jpg",
-    "/listing-headphones.jpg",
-    "/listing-camera.jpg",
-    "/listing-desk.jpg",
-  ]
+  // Gallery strictly from this listing's own validated images (never mocks
+  // and never images from another listing).
+  const sourceImages =
+    Array.isArray(listing.images) && listing.images.length > 0
+      ? listing.images
+      : listing.image && listing.image !== PLACEHOLDER_IMAGE
+        ? [listing.image]
+        : []
+  const actualImages = sourceImages.filter(isSafeImageUrl)
+  const hasImages = actualImages.length > 0
+  const galleryImages = hasImages ? actualImages : [PLACEHOLDER_IMAGE]
+  const currentImageIndex = Math.min(
+    selectedImageIndex,
+    galleryImages.length - 1,
+  )
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -141,8 +151,8 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
         {/* Main Image Container */}
         <div className="relative aspect-4/3 w-full overflow-hidden rounded-2xl bg-white border border-charcoal/10 shadow-sm">
           <Image
-            src={galleryImages[selectedImageIndex]}
-            alt={listing.imageAlt}
+            src={galleryImages[currentImageIndex]}
+            alt={hasImages ? listing.imageAlt : "No image available"}
             fill
             priority
             loading="eager"
@@ -161,27 +171,33 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
           >
             <Heart className={cn("size-4", isSaved && "fill-current")} />
           </button>
-          <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-            {selectedImageIndex + 1} / 5
-          </div>
+          {hasImages && (
+            <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+              {currentImageIndex + 1} / {actualImages.length}
+            </div>
+          )}
         </div>
 
         {/* Thumbnail Row */}
-        <div className="grid grid-cols-5 gap-3">
-          {galleryImages.map((img, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setSelectedImageIndex(idx)}
-              className={cn(
-                "relative aspect-4/3 overflow-hidden rounded-lg border bg-white transition-all",
-                selectedImageIndex === idx ? "border-burgundy ring-2 ring-burgundy/20" : "border-charcoal/10 hover:border-burgundy/40 opacity-75 hover:opacity-100"
-              )}
-            >
-              <Image src={img} alt={`Thumbnail ${idx + 1}`} fill sizes="120px" className="object-cover" />
-            </button>
-          ))}
-        </div>
+        {actualImages.length > 1 && (
+          <div className="grid grid-cols-5 gap-3">
+            {galleryImages.map((img, idx) => (
+              <button
+                key={`${img}-${idx}`}
+                type="button"
+                onClick={() => setSelectedImageIndex(idx)}
+                aria-label={`View image ${idx + 1}`}
+                aria-pressed={currentImageIndex === idx}
+                className={cn(
+                  "relative aspect-4/3 overflow-hidden rounded-lg border bg-white transition-all",
+                  currentImageIndex === idx ? "border-burgundy ring-2 ring-burgundy/20" : "border-charcoal/10 hover:border-burgundy/40 opacity-75 hover:opacity-100"
+                )}
+              >
+                <Image src={img} alt={`Thumbnail ${idx + 1}`} fill sizes="120px" className="object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* About this product */}
         <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
