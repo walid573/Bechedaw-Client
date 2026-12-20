@@ -235,7 +235,7 @@ export function SellerShell({
   }, [mobileOpen, closeMobile])
 
   return (
-    <div className="min-h-svh bg-warm-ivory text-charcoal">
+    <div className="flex min-h-svh flex-col bg-warm-ivory text-charcoal">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-burgundy/10 bg-white lg:block">
         <SidebarContent profile={profile} pathname={pathname} />
@@ -300,7 +300,7 @@ export function SellerShell({
         </div>
       )}
 
-      <div className="lg:pl-60">
+      <div className="flex-1 lg:pl-60">
         <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
           {children}
         </main>

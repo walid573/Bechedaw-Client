@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
+import { DashboardDetailSkeleton } from "@/components/dashboard/dashboard-layout"
 import { StatusPill } from "@/components/dashboard/status-pill"
 import {
   AlertDialog,
@@ -139,10 +140,7 @@ export default function BuyerOrderDetailsPage() {
       </div>
 
       {loading ? (
-        <div className="space-y-4">
-          <div className="h-44 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
-          <div className="h-44 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
-        </div>
+        <DashboardDetailSkeleton />
       ) : error || !order ? (
         <div
           role="alert"

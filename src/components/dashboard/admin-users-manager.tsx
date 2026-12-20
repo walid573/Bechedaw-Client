@@ -26,6 +26,12 @@ import {
 } from "@/lib/api/admin"
 import { cn } from "@/lib/utils"
 
+import {
+  DASHBOARD_DATA_MIN_HEIGHT,
+  dashboardPaginationClass,
+  DashboardTableSkeleton,
+} from "@/components/dashboard/dashboard-layout"
+
 const PAGE_LIMIT = 10
 
 const focusRing =
@@ -110,7 +116,6 @@ export function AdminUsersManager() {
   const [loading, setLoading] = React.useState(true)
   const [fetching, setFetching] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const listSectionRef = React.useRef<HTMLElement | null>(null)
 
   const [selectedUser, setSelectedUser] = React.useState<AdminUserItem | null>(null)
   const [detailLoading, setDetailLoading] = React.useState(false)
@@ -197,7 +202,6 @@ export function AdminUsersManager() {
     if (fetching || nextPage === page || nextPage < 1 || nextPage > totalPages) return
     setFetching(true)
     setPage(nextPage)
-    listSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }
 
   async function handleOpenDetails(item: AdminUserItem) {
@@ -427,15 +431,11 @@ export function AdminUsersManager() {
       </section>
 
       {/* Users Table / Cards */}
-      <section ref={listSectionRef} aria-label="Registered users">
+      <section aria-label="Registered users" className={DASHBOARD_DATA_MIN_HEIGHT}>
         {loading ? (
-          <div className="space-y-3 rounded-2xl border border-[#EFE2DC] bg-white p-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-xl bg-warm-ivory/80" />
-            ))}
-          </div>
+          <DashboardTableSkeleton rows={PAGE_LIMIT} />
         ) : error ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <AlertCircle className="size-8 text-red-600" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-charcoal">{error}</p>
             <button
@@ -451,7 +451,7 @@ export function AdminUsersManager() {
             </button>
           </div>
         ) : users.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <Users className="size-9 text-peach" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-charcoal">
               No matching users found
@@ -576,7 +576,7 @@ export function AdminUsersManager() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3E7E2] px-5 py-3.5 text-xs text-[#8B8585]">
+            <div className={cn(dashboardPaginationClass)}>
               <span>
                 Showing page <strong className="text-charcoal">{page}</strong> of{" "}
                 <strong className="text-charcoal">{totalPages}</strong> ({total} matching)

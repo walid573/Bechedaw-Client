@@ -4,6 +4,7 @@ import * as React from "react"
 import { AlertCircle, Check, Loader2, RefreshCw } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
+import { DashboardFormSkeleton } from "@/components/dashboard/dashboard-layout"
 import { toast } from "@/components/ui/toast"
 import {
   getBuyerProfile,
@@ -106,7 +107,7 @@ export default function BuyerSettingsPage() {
       </div>
 
       {loading ? (
-        <div className="mt-6 h-96 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
+        <DashboardFormSkeleton />
       ) : error ? (
         <div
           role="alert"

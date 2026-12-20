@@ -28,6 +28,10 @@ import {
   type WishlistItem,
 } from "@/lib/api/buyer"
 import { formatPrice } from "@/lib/data/listings"
+import {
+  DashboardCardSkeleton,
+  DashboardKpiSkeleton,
+} from "@/components/dashboard/dashboard-layout"
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -138,7 +142,34 @@ export default function BuyerOverviewPage() {
       </div>
 
       {loading ? (
-        <OverviewSkeleton />
+        <>
+          {/* 4 KPI Card skeletons in the same grid position */}
+          <DashboardKpiSkeleton count={4} />
+
+          {/* 2-Column Main Grid skeleton panel placeholders */}
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <section
+              aria-labelledby="recent-orders-heading"
+              className="rounded-2xl border border-charcoal/10 bg-white p-6 shadow-xs lg:col-span-8"
+            >
+              <DashboardCardSkeleton count={3} cardClassName="h-56 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" gridClassName="divide-y divide-charcoal/10 space-y-3" />
+            </section>
+            <div className="space-y-6 lg:col-span-4">
+              <section
+                aria-labelledby="saved-items-heading"
+                className="rounded-2xl border border-charcoal/10 bg-white p-5 shadow-xs"
+              >
+                <DashboardCardSkeleton count={1} cardClassName="h-64 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
+              </section>
+              <section
+                aria-labelledby="delivery-details-heading"
+                className="rounded-2xl border border-charcoal/10 bg-white p-5 shadow-xs"
+              >
+                <DashboardCardSkeleton count={1} cardClassName="h-64 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
+              </section>
+            </div>
+          </div>
+        </>
       ) : error ? (
         <div
           role="alert"
@@ -433,25 +464,6 @@ function KpiCard({
         {value}
       </p>
       <p className="mt-1 text-xs text-charcoal/55">{subtitle}</p>
-    </div>
-  )
-}
-
-function OverviewSkeleton() {
-  return (
-    <div className="mt-6 space-y-6" aria-label="Loading buyer dashboard">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[...Array(4)].map((_, i) => (
-          <div
-            key={i}
-            className="h-32 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80"
-          />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="h-80 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80 lg:col-span-8" />
-        <div className="h-80 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80 lg:col-span-4" />
-      </div>
     </div>
   )
 }

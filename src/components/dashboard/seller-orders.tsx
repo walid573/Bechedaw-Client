@@ -25,6 +25,7 @@ import type {
 } from "@/lib/api/seller"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
+import { DASHBOARD_DATA_MIN_HEIGHT } from "@/components/dashboard/dashboard-layout"
 import { StatusPill } from "@/components/dashboard/status-pill"
 
 type StatusFilter = "all" | SellerOrderStatus
@@ -405,7 +406,7 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
           role={feedback.tone === "error" ? "alert" : "status"}
           aria-live={feedback.tone === "error" ? "assertive" : "polite"}
           className={cn(
-            "animate-fade-in flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm",
+            "flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm",
             feedback.tone === "error"
               ? "border-burgundy/20 bg-burgundy/5 text-burgundy"
               : "border-burgundy/10 bg-white text-charcoal",
@@ -531,9 +532,10 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
         )}
       </div>
 
-      {/* Orders list / empty states */}
+      {/* Orders list / empty states — stable height keeps pagination and the footer put */}
+      <div className={DASHBOARD_DATA_MIN_HEIGHT}>
       {filtered.length === 0 ? (
-        <div className="animate-fade-in rounded-2xl border border-dashed border-burgundy/20 bg-white px-6 py-14 text-center">
+        <div className="rounded-2xl border border-dashed border-burgundy/20 bg-white px-6 py-14 text-center">
           <span
             className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-warm-ivory text-burgundy"
             aria-hidden="true"
@@ -571,7 +573,7 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
           )}
         </div>
       ) : (
-        <div key={status} className="animate-fade-in space-y-4">
+        <div className="space-y-4">
           {/* Small / medium screens: stacked order cards */}
           <ul aria-label="Your orders" className="grid gap-3 md:grid-cols-2 xl:hidden">
             {filtered.map((order) => (
@@ -695,6 +697,7 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
           </div>
         </div>
       )}
+      </div>
 
       {/* Small footnote for seller clarity */}
       <p className="flex items-start gap-1.5 text-xs leading-5 text-charcoal/45">

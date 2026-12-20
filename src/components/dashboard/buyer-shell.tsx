@@ -13,6 +13,7 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Store,
   X,
   type LucideIcon,
 } from "lucide-react"
@@ -37,6 +38,11 @@ const BUYER_NAV_ITEMS: BuyerNavItem[] = [
   },
   { label: "Wishlist", href: "/dashboard/buyer/wishlist", icon: Heart },
   { label: "My Reviews", href: "/dashboard/buyer/reviews", icon: Star },
+  {
+    label: "Become a Seller",
+    href: "/dashboard/buyer/become-seller",
+    icon: Store,
+  },
   { label: "Profile Settings", href: "/dashboard/buyer/settings", icon: Settings },
 ]
 
@@ -217,10 +223,10 @@ export function BuyerShell({
   const [drawerOpen, setDrawerOpen] = React.useState(false)
 
   return (
-    <div className="flex min-h-screen bg-warm-ivory text-charcoal">
+    <div className="flex min-h-svh bg-warm-ivory text-charcoal">
       {/* Desktop Sidebar */}
       <aside className="hidden w-[250px] shrink-0 border-r border-charcoal/10 bg-white lg:block">
-        <div className="sticky top-0 h-screen overflow-y-auto">
+        <div className="sticky top-0 h-svh overflow-y-auto">
           <BuyerSidebarContent pathname={pathname} cityLabel={cityLabel} />
         </div>
       </aside>

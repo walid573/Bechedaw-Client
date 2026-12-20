@@ -51,9 +51,9 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     ready: true,
   },
   { label: "Listings", href: "/dashboard/admin/listings", icon: Package, ready: true },
-  { label: "Orders", href: "/dashboard/admin/orders", icon: ShoppingBag, ready: false },
-  { label: "Payments", href: "/dashboard/admin/payments", icon: Banknote, ready: false },
-  { label: "Settings", href: "/dashboard/admin/settings", icon: Settings, ready: false },
+  { label: "Orders", href: "/dashboard/admin/orders", icon: ShoppingBag, ready: true },
+  { label: "Payments", href: "/dashboard/admin/payments", icon: Banknote, ready: true },
+  { label: "Settings", href: "/dashboard/admin/settings", icon: Settings, ready: true },
 ]
 
 const focusRing =
@@ -229,13 +229,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       className={cn(
         plusJakarta.variable,
         inter.variable,
-        "flex min-h-screen bg-warm-ivory text-charcoal",
+        "flex min-h-svh bg-warm-ivory text-charcoal",
       )}
       style={{ fontFamily: "var(--font-admin-body), system-ui, sans-serif" }}
     >
       {/* Desktop Fixed 250px Sidebar */}
       <aside className="hidden w-[250px] shrink-0 border-r border-charcoal/10 bg-white lg:block">
-        <div className="sticky top-0 h-screen overflow-y-auto">
+        <div className="sticky top-0 h-svh overflow-y-auto">
           <AdminSidebarContent pathname={pathname} />
         </div>
       </aside>

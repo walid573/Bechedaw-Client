@@ -4,6 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import { AlertCircle, Loader2, RefreshCw, Star, Trash2 } from "lucide-react"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
+import { DashboardCardSkeleton } from "@/components/dashboard/dashboard-layout"
 import { toast } from "@/components/ui/toast"
 import {
   deleteBuyerReview,
@@ -122,10 +123,7 @@ export default function BuyerReviewsPage() {
       </div>
 
       {loading ? (
-        <div className="mt-6 space-y-4">
-          <div className="h-44 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
-          <div className="h-44 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
-        </div>
+        <DashboardCardSkeleton count={2} cardClassName="h-44 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
       ) : error ? (
         <div
           role="alert"

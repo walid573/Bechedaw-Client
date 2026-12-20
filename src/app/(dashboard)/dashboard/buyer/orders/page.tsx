@@ -10,6 +10,10 @@ import { listBuyerOrders, type BuyerOrderRow } from "@/lib/api/buyer"
 import type { OrderStatus } from "@/lib/api/orders"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
+import {
+  DASHBOARD_DATA_MIN_HEIGHT,
+  DashboardTableSkeleton,
+} from "@/components/dashboard/dashboard-layout"
 
 type StatusFilter = "all" | OrderStatus
 
@@ -88,7 +92,6 @@ export default function BuyerOrdersPage() {
   }, [statusFilter, page, reloadNonce])
 
   function selectStatus(next: StatusFilter) {
-    setLoading(true)
     setStatusFilter(next)
     setPage(1)
   }
@@ -141,19 +144,9 @@ export default function BuyerOrdersPage() {
       </div>
 
       {/* Orders List */}
-      <section className="mt-6 rounded-2xl border border-charcoal/10 bg-white shadow-xs">
+      <section className={cn("mt-6 rounded-2xl border border-charcoal/10 bg-white shadow-xs", DASHBOARD_DATA_MIN_HEIGHT)}>
         {loading ? (
-          <div className="divide-y divide-charcoal/10 p-6">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="flex items-center gap-4 py-4">
-                <div className="size-14 animate-pulse rounded-xl bg-warm-ivory" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-48 animate-pulse rounded bg-warm-ivory" />
-                  <div className="h-3 w-32 animate-pulse rounded bg-warm-ivory" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <DashboardTableSkeleton rows={10} rowClassName="h-[100px] sm:h-[80px]" />
         ) : error ? (
           <div role="alert" className="p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-burgundy" aria-hidden="true" />
@@ -174,7 +167,7 @@ export default function BuyerOrdersPage() {
             </button>
           </div>
         ) : orders.length === 0 ? (
-          <div className="p-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-charcoal/10 bg-white p-12 text-center shadow-xs">
             <ShoppingBag className="mx-auto size-9 text-charcoal/25" aria-hidden="true" />
             <p className="mt-3 text-sm font-bold text-charcoal">
               {statusFilter === "all"
@@ -184,6 +177,12 @@ export default function BuyerOrdersPage() {
             <p className="mt-1 text-xs text-charcoal/55">
               Explore pre-loved listings to place your first order.
             </p>
+            <Link
+              href="/browse"
+              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-burgundy px-4 text-xs font-semibold text-white hover:bg-burgundy/90"
+            >
+              Browse Listings
+            </Link>
           </div>
         ) : (
           <>
@@ -243,9 +242,9 @@ export default function BuyerOrdersPage() {
               ))}
             </ul>
 
-            {/* Pagination */}
-            {meta.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-charcoal/10 px-6 py-4 text-xs text-charcoal/60">
+            {/* Pagination - anchored to bottom using margin-top: auto */}
+            {meta.totalPages >= 1 && (
+              <div className="mt-auto flex items-center justify-between border-t border-charcoal/10 px-6 py-4 text-xs text-charcoal/60">
                 <span>
                   Page {meta.page} of {meta.totalPages} ({meta.total} total)
                 </span>
@@ -254,7 +253,6 @@ export default function BuyerOrdersPage() {
                     type="button"
                     disabled={page <= 1}
                     onClick={() => {
-                      setLoading(true)
                       setPage((p) => Math.max(1, p - 1))
                     }}
                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-charcoal/15 px-3 font-semibold text-charcoal hover:bg-warm-ivory disabled:cursor-not-allowed disabled:opacity-45"
@@ -266,7 +264,6 @@ export default function BuyerOrdersPage() {
                     type="button"
                     disabled={!meta.hasNext}
                     onClick={() => {
-                      setLoading(true)
                       setPage((p) => p + 1)
                     }}
                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-charcoal/15 px-3 font-semibold text-charcoal hover:bg-warm-ivory disabled:cursor-not-allowed disabled:opacity-45"

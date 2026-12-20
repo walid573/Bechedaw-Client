@@ -24,6 +24,12 @@ import {
 } from "@/lib/api/admin"
 import { cn } from "@/lib/utils"
 
+import {
+  DASHBOARD_DATA_MIN_HEIGHT,
+  dashboardPaginationClass,
+  DashboardTableSkeleton,
+} from "@/components/dashboard/dashboard-layout"
+
 const PAGE_LIMIT = 10
 
 const focusRing =
@@ -408,15 +414,11 @@ export function AdminListingsManager() {
       </section>
 
       {/* Listings Table / Cards */}
-      <section aria-label="Marketplace listings">
+      <section aria-label="Marketplace listings" className={DASHBOARD_DATA_MIN_HEIGHT}>
         {loading ? (
-          <div className="space-y-3 rounded-2xl border border-[#EFE2DC] bg-white p-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-14 animate-pulse rounded-xl bg-warm-ivory/80" />
-            ))}
-          </div>
+          <DashboardTableSkeleton rows={PAGE_LIMIT} />
         ) : error ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <AlertCircle className="size-8 text-red-600" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-charcoal">{error}</p>
             <button
@@ -432,7 +434,7 @@ export function AdminListingsManager() {
             </button>
           </div>
         ) : listings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <Package className="size-9 text-peach" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-charcoal">
               No listings match these filters
@@ -631,7 +633,7 @@ export function AdminListingsManager() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3E7E2] px-5 py-3.5 text-xs text-[#8B8585]">
+            <div className={cn(dashboardPaginationClass)}>
               <span>
                 Showing page <strong className="text-charcoal">{page}</strong> of{" "}
                 <strong className="text-charcoal">{totalPages}</strong> ({total} matching)

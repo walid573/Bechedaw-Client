@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { AlertCircle, Heart, RefreshCw, Trash2 } from "lucide-react"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
+import { DashboardCardSkeleton } from "@/components/dashboard/dashboard-layout"
 import { toast } from "@/components/ui/toast"
 import {
   getBuyerWishlist,
@@ -90,14 +91,7 @@ export default function BuyerWishlistPage() {
       </div>
 
       {loading ? (
-        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[...Array(3)].map((_, i) => (
-            <div
-              key={i}
-              className="h-72 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80"
-            />
-          ))}
-        </div>
+        <DashboardCardSkeleton count={3} cardClassName="h-72 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
       ) : error ? (
         <div
           role="alert"
@@ -121,7 +115,7 @@ export default function BuyerWishlistPage() {
           </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-charcoal/10 bg-white p-12 text-center shadow-xs">
+        <div className="mt-6 flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-charcoal/10 bg-white p-12 text-center shadow-xs sm:min-h-[560px]">
           <Heart className="mx-auto size-9 text-charcoal/25" aria-hidden="true" />
           <p className="mt-3 text-sm font-bold text-charcoal">
             Your wishlist is empty

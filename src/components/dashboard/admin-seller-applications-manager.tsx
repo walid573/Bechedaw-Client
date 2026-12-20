@@ -22,6 +22,12 @@ import {
 } from "@/lib/api/admin"
 import { cn } from "@/lib/utils"
 
+import {
+  DASHBOARD_DATA_MIN_HEIGHT,
+  dashboardPaginationClass,
+  DashboardTableSkeleton,
+} from "@/components/dashboard/dashboard-layout"
+
 const PAGE_LIMIT = 10
 
 const focusRing =
@@ -288,15 +294,11 @@ export function AdminSellerApplicationsManager() {
       </section>
 
       {/* Applications Table / Cards */}
-      <section aria-label="Seller applications list">
+      <section aria-label="Seller applications list" className={DASHBOARD_DATA_MIN_HEIGHT}>
         {loading ? (
-          <div className="space-y-3 rounded-2xl border border-[#EFE2DC] bg-white p-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-xl bg-warm-ivory/80" />
-            ))}
-          </div>
+          <DashboardTableSkeleton rows={PAGE_LIMIT} />
         ) : error ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <AlertCircle className="size-8 text-red-600" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-charcoal">{error}</p>
             <button
@@ -312,7 +314,7 @@ export function AdminSellerApplicationsManager() {
             </button>
           </div>
         ) : applications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center">
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <ShieldCheck className="size-9 text-peach" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-charcoal">
               No seller applications found
@@ -407,7 +409,7 @@ export function AdminSellerApplicationsManager() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3E7E2] px-5 py-3.5 text-xs text-[#8B8585]">
+            <div className={cn(dashboardPaginationClass)}>
               <span>
                 Showing page <strong className="text-charcoal">{page}</strong> of{" "}
                 <strong className="text-charcoal">{totalPages}</strong> ({total} matching)
@@ -483,6 +485,22 @@ export function AdminSellerApplicationsManager() {
             </div>
 
             <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#F3E7E2] bg-warm-ivory/40 p-4 text-xs sm:grid-cols-2">
+              {activeApp.data.businessName && (
+                <div className="sm:col-span-2">
+                  <dt className="text-[#8B8585]">Business Name</dt>
+                  <dd className="mt-1 font-semibold text-charcoal">
+                    {activeApp.data.businessName}
+                  </dd>
+                </div>
+              )}
+              {activeApp.data.businessDescription && (
+                <div className="sm:col-span-2">
+                  <dt className="text-[#8B8585]">Business Description</dt>
+                  <dd className="mt-1 whitespace-pre-line leading-relaxed text-charcoal">
+                    {activeApp.data.businessDescription}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-[#8B8585]">Phone Number</dt>
                 <dd className="mt-1 font-semibold text-charcoal">{activeApp.data.phone}</dd>

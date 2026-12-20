@@ -210,7 +210,7 @@ export function AdminOverview() {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[#F7ECE8]">
                   <div
-                    className={cn("h-full rounded-full transition-all", item.barClass)}
+                    className={cn("h-full rounded-full", item.barClass)}
                     style={{ width: `${item.percent}%` }}
                   />
                 </div>

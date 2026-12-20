@@ -23,6 +23,7 @@ import type {
 } from "@/lib/api/seller"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
+import { DASHBOARD_DATA_MIN_HEIGHT } from "@/components/dashboard/dashboard-layout"
 import { StatusPill } from "@/components/dashboard/status-pill"
 
 type StatusFilter = "all" | SellerListingStatus
@@ -313,7 +314,8 @@ export function SellerListings({ listings }: { listings: SellerListing[] }) {
         )}
       </div>
 
-      {/* Listings grid / empty states */}
+      {/* Listings grid / empty states — stable height keeps the grid from collapsing */}
+      <div className={DASHBOARD_DATA_MIN_HEIGHT}>
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-burgundy/20 bg-white px-6 py-14 text-center">
           <span
@@ -354,15 +356,15 @@ export function SellerListings({ listings }: { listings: SellerListing[] }) {
         </div>
       ) : (
         <ul
-          key={status}
           aria-label="Your listings"
-          className="animate-fade-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
           {filtered.map((listing) => (
             <ListingCard key={listing.id} listing={listing} />
           ))}
         </ul>
       )}
+      </div>
     </div>
   )
 }
