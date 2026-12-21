@@ -1,32 +1,24 @@
 import type { Listing } from "@/lib/types"
 import { isSafeImageUrl } from "@/lib/utils"
 
-/**
- * Server-side lookup of a live (active) listing in the marketplace database
- * through the Express API (`GET /api/v1/listings/:id`).
- *
- * Used by `/listing/[id]` after the bundled demo catalogue so sellers' real
- * DB listings (whose ids are MongoDB ObjectIds) resolve on the public page.
- */
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
 
-const API_BASE = (
+export const API_BASE = (
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
   process.env.NEXT_PUBLIC_AUTH_URL ??
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 
-const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
-const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
-
-const CONDITION_LABELS: Record<string, Listing["condition"]> = {
+export const CONDITION_LABELS: Record<string, Listing["condition"]> = {
   new: "Like New",
   like_new: "Like New",
   good: "Good",
   fair: "Used",
 }
 
-interface PublicListingRecord {
+export interface PublicListingRecord {
   id?: unknown
   _id?: unknown
   title?: unknown
@@ -40,17 +32,14 @@ interface PublicListingRecord {
   category?: { name?: unknown } | null
   categoryId?: { name?: unknown } | string | null
   seller?: { name?: unknown; image?: unknown } | null
-  sellerId?:
-    | { _id?: unknown; id?: unknown; name?: unknown; image?: unknown }
-    | string
-    | null
+  sellerId?: { _id?: unknown; id?: unknown; name?: unknown; image?: unknown } | string | null
 }
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null
 }
 
-function normalizePublicListing(record: PublicListingRecord): Listing | null {
+export function normalizePublicListing(record: PublicListingRecord): Listing | null {
   const id = asString(record.id) ?? asString(record._id)
   const title = asString(record.title)
   const price = typeof record.price === "number" && Number.isFinite(record.price) ? record.price : null
@@ -107,11 +96,14 @@ export async function getPublicListingById(id: string): Promise<Listing | null> 
   if (!OBJECT_ID_PATTERN.test(id)) return null
 
   try {
-    const res = await fetch(`${API_BASE}/api/v1/listings/${encodeURIComponent(id)}`, {
-      headers: { accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    })
+    const res = await fetch(
+      `${API_BASE}/api/v1/listings/${encodeURIComponent(id)}`,
+      {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      },
+    )
     if (!res.ok) return null
 
     const payload = (await res.json()) as { success?: unknown; data?: unknown }
@@ -126,6 +118,114 @@ export async function getPublicListingById(id: string): Promise<Listing | null> 
     return normalizePublicListing(payload.data as PublicListingRecord)
   } catch {
     return null
+  }
+}
+
+/**
+ * Pagination metadata returned by the backend listings endpoint.
+ */
+export interface ListingsPaginationMeta {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  hasNext: boolean
+}
+
+/**
+ * Fetches a single page of active marketplace listings from
+ * `GET /api/v1/listings` with all supported filters. Returns the normalized
+ * listings for that page plus the backend pagination metadata. Returns an
+ * empty page (never mock data) when the backend is unavailable.
+ */
+export interface GetPaginatedListingsParams {
+  page?: number
+  limit?: number
+  category?: string
+  minPrice?: number
+  maxPrice?: number
+  condition?: string
+  location?: string
+  q?: string
+  sort?: string
+}
+
+export async function getPaginatedListings(
+  params: GetPaginatedListingsParams = {},
+): Promise<{ listings: Listing[]; meta: ListingsPaginationMeta }> {
+  const qs = new URLSearchParams()
+  const page = Math.max(1, params.page ?? 1)
+  const limit = Math.min(100, Math.max(1, params.limit ?? 24))
+  qs.set("page", String(page))
+  qs.set("limit", String(limit))
+
+  // Map frontend filter keys to backend query params.
+  if (params.category) qs.set("category", params.category)
+  if (params.minPrice !== undefined) qs.set("minPrice", String(params.minPrice))
+  if (params.maxPrice !== undefined) qs.set("maxPrice", String(params.maxPrice))
+  if (params.condition) qs.set("condition", params.condition)
+  if (params.location) qs.set("location", params.location)
+  if (params.q) qs.set("q", params.q)
+  if (params.sort) qs.set("sort", params.sort)
+
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/v1/listings?${qs.toString()}`,
+      {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      },
+    )
+    if (!res.ok) {
+      return {
+        listings: [],
+        meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+      }
+    }
+
+    const payload = (await res.json()) as {
+      success?: unknown
+      data?: unknown
+      meta?: ListingsPaginationMeta
+    }
+    if (payload.success !== true || !Array.isArray(payload.data)) {
+      return {
+        listings: [],
+        meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+      }
+    }
+
+    const listings = payload.data
+      .map((item) => normalizePublicListing(item as PublicListingRecord))
+      .filter((item): item is Listing => item !== null)
+
+    const backendMeta = payload.meta ?? {
+      page: 1,
+      limit: 24,
+      total: 0,
+      totalPages: 0,
+      hasNext: false,
+    }
+
+    return {
+      listings,
+      meta: {
+        page: backendMeta.page ?? page,
+        limit: backendMeta.limit ?? limit,
+        total: typeof backendMeta.total === "number" ? backendMeta.total : 0,
+        totalPages:
+          typeof backendMeta.totalPages === "number"
+            ? backendMeta.totalPages
+            : Math.max(1, Math.ceil(backendMeta.total / limit)),
+        hasNext: backendMeta.hasNext ?? page < (backendMeta.totalPages ?? 0),
+      },
+    }
+  } catch {
+    return {
+      listings: [],
+      meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+    }
   }
 }
 

@@ -2,123 +2,12 @@
 
 import { useMemo } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { ListingCard } from "@/components/listing-card"
 
 import type { Listing } from "@/lib/types"
 import { BrowseFilters } from "./browse-filters"
-
-const mockListings: Listing[] = [
-  {
-    id: "lst-iphone-13",
-    title: "iPhone 13 (128GB, Midnight)",
-    category: "Electronics",
-    price: 54500,
-    currency: "BDT",
-    condition: "Like New",
-    location: "Dhaka",
-    image: "/listing-phone.jpg",
-    imageAlt: "Midnight iPhone on a light surface",
-  },
-  {
-    id: "lst-sony-xm4",
-    title: "Sony WH-1000XM4 Wireless",
-    category: "Electronics",
-    price: 18900,
-    currency: "BDT",
-    condition: "Like New",
-    location: "Dhaka",
-    image: "/listing-headphones.jpg",
-    imageAlt: "Wireless over-ear headphones on a warm surface",
-  },
-  {
-    id: "lst-nb-550",
-    title: "New Balance 550 Cream",
-    category: "Fashion",
-    price: 6800,
-    currency: "BDT",
-    condition: "Good",
-    location: "Chattogram",
-    image: "/listing-sneakers.jpg",
-    imageAlt: "Cream and orange sneaker on a light background",
-  },
-  {
-    id: "lst-oak-desk",
-    title: "Minimalist Oak Study Desk",
-    category: "Home & Living",
-    price: 11500,
-    currency: "BDT",
-    condition: "Good",
-    location: "Dhaka",
-    image: "/listing-desk.jpg",
-    imageAlt: "Minimalist desk with a laptop in a bright room",
-  },
-  {
-    id: "lst-fujifilm-xt200",
-    title: "Fujifilm X-T200 Mirrorless",
-    category: "Electronics",
-    price: 42000,
-    currency: "BDT",
-    condition: "Like New",
-    location: "Sylhet",
-    image: "/listing-camera.jpg",
-    imageAlt: "Fujifilm mirrorless camera on a white background",
-  },
-  {
-    id: "lst-seiko-5",
-    title: "Seiko 5 Classic Automatic",
-    category: "Fashion",
-    price: 12400,
-    currency: "BDT",
-    condition: "Good",
-    location: "Dhaka",
-    image: "/listing-watch.jpg",
-    imageAlt: "Classic automatic watch on a wooden surface",
-  },
-  {
-    id: "lst-textbooks",
-    title: "Design & Systems Textbooks",
-    category: "Books",
-    price: 1450,
-    currency: "BDT",
-    condition: "Used",
-    location: "Dhaka",
-    image: "/listing-books.jpg",
-    imageAlt: "Book resting on a wooden table",
-  },
-  {
-    id: "lst-ceramic-lamp",
-    title: "Matte Ceramic Desk Lamp",
-    category: "Home & Living",
-    price: 2600,
-    currency: "BDT",
-    condition: "Like New",
-    location: "Chattogram",
-    image: "/listing-lamp.jpg",
-    imageAlt: "Matte grey desk lamp against a light wall",
-  },
-  {
-    id: "lst-watch",
-    title: "Classic Stainless Steel Watch",
-    category: "Fashion",
-    price: 3000,
-    currency: "BDT",
-    condition: "Like New",
-    location: "Sylhet",
-    image: "/listing-watch.jpg",
-    imageAlt: "Stainless steel watch on a wooden tray",
-  },
-]
-
-// Maps the filter's URL slugs to the category names used in listing data.
-const categoryNames: Record<string, string[]> = {
-  electronics: ["Electronics"],
-  fashion: ["Fashion", "Fashion & Clothing"],
-  home: ["Home & Living"],
-  books: ["Books", "Books & Education"],
-  vehicles: ["Vehicles & Accessories"],
-  sports: ["Sports & Outdoors"],
-}
+import type { ListingsPaginationMeta } from "@/lib/data/public-listing"
 
 const sortOptions = [
   { label: "Recently Added", value: "recently-added" },
@@ -128,58 +17,35 @@ const sortOptions = [
   { label: "Name: Z to A", value: "name-desc" },
 ]
 
-const toSlug = (value: string) => value.toLowerCase().trim().replace(/\s+/g, "-")
+// Maps the frontend sort values to backend `sort` enum values.
+const SORT_TO_BACKEND: Record<string, string> = {
+  "recently-added": "newest",
+  "price-asc": "price_asc",
+  "price-desc": "price_desc",
+  "name-asc": "relevance",
+  "name-desc": "relevance",
+}
 
-export function ListingsPage({ initialListings }: { initialListings?: Listing[] }) {
-  const sourceListings = initialListings && initialListings.length > 0 ? initialListings : mockListings
+interface ListingsPageProps {
+  /** Server-fetched listings for the current page (falls back to mock below). */
+  initialListings?: Listing[]
+  /** Backend pagination metadata (page/total/totalPages/hasNext). */
+  meta?: ListingsPaginationMeta
+}
+
+export function ListingsPage({ initialListings = [], meta }: ListingsPageProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const sort = searchParams.get("sort") ?? "recently-added"
 
-  const listings = useMemo(() => {
-    const q = (searchParams.get("q") ?? "").trim().toLowerCase()
-    const categories = searchParams.getAll("category")
-    const conditions = searchParams.getAll("condition")
-    const location = searchParams.get("location") ?? ""
-    const seller = searchParams.get("seller") ?? ""
-    const minRaw = searchParams.get("min")
-    const maxRaw = searchParams.get("max")
-    const min = minRaw ? Number(minRaw) : null
-    const max = maxRaw ? Number(maxRaw) : null
+  // URL params not owned by this component (filters live in BrowseFilters).
+  const hasServerData = initialListings.length > 0 || meta !== undefined
+  const total = meta?.total ?? initialListings.length
+  const totalPages = meta?.totalPages ?? (initialListings.length > 0 ? 1 : 0)
+  const currentPage = meta?.page ?? 1
 
-    const result = sourceListings.filter((l) => {
-      if (q && !`${l.title} ${l.category}`.toLowerCase().includes(q)) return false
-
-      if (categories.length) {
-        const allowed = categories.flatMap((c) => categoryNames[c] ?? [])
-        if (!allowed.includes(l.category)) return false
-      }
-
-      if (conditions.length && !conditions.includes(toSlug(l.condition))) return false
-      if (location && l.location !== location) return false
-      if (min !== null && !Number.isNaN(min) && l.price < min) return false
-      if (max !== null && !Number.isNaN(max) && l.price > max) return false
-
-      // Requires an optional `sellerType` on Listing (see note below).
-      if (seller && (l as { sellerType?: string }).sellerType !== seller) return false
-
-      return true
-    })
-
-    switch (sort) {
-      case "price-asc":
-        return [...result].sort((a, b) => a.price - b.price)
-      case "price-desc":
-        return [...result].sort((a, b) => b.price - a.price)
-      case "name-asc":
-        return [...result].sort((a, b) => a.title.localeCompare(b.title))
-      case "name-desc":
-        return [...result].sort((a, b) => b.title.localeCompare(a.title))
-      default:
-        return result // original order = recently added
-    }
-  }, [searchParams, sort, sourceListings])
+  const listings = useMemo(() => initialListings, [initialListings])
 
   function changeSort(value: string) {
     const params = new URLSearchParams(searchParams.toString())
@@ -188,6 +54,24 @@ export function ListingsPage({ initialListings }: { initialListings?: Listing[] 
     params.delete("page")
     const qs = params.toString()
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }
+
+  function changePage(nextPage: number) {
+    const params = new URLSearchParams(searchParams.toString())
+    if (nextPage > 1) params.set("page", String(nextPage))
+    else params.delete("page")
+    const qs = params.toString()
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }
+
+  // Server-side pagination: render prev/next and a compact page window.
+  function pageWindow(current: number, last: number): number[] {
+    if (last <= 5) return Array.from({ length: last }, (_, i) => i + 1)
+    const start = Math.max(1, Math.min(current - 2, last - 4))
+    const end = Math.min(last, start + 4)
+    const pages: number[] = []
+    for (let p = start; p <= end; p++) pages.push(p)
+    return pages
   }
 
   return (
@@ -227,9 +111,11 @@ export function ListingsPage({ initialListings }: { initialListings?: Listing[] 
                   </span>
                 </label>
                 <p className="text-xs text-charcoal/60" aria-live="polite">
-                  {listings.length === 0
+                  {total === 0
                     ? "No listings found"
-                    : `Showing ${listings.length} of ${listings.length} listings`}
+                    : totalPages > 1
+                      ? `Page ${currentPage} of ${totalPages} · ${total} listings`
+                      : `${total} ${total === 1 ? "listing" : "listings"}`}
                 </p>
               </div>
             </div>
@@ -237,7 +123,7 @@ export function ListingsPage({ initialListings }: { initialListings?: Listing[] 
             {listings.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-charcoal/15 bg-white px-6 py-16 text-center">
                 <p className="text-base font-semibold text-charcoal">
-                  No listings match these filters
+                  {hasServerData ? "No listings match these filters" : "No listings found"}
                 </p>
                 <p className="mt-1 text-sm text-charcoal/60">
                   Widen the price range or clear a filter to see more.
@@ -249,6 +135,50 @@ export function ListingsPage({ initialListings }: { initialListings?: Listing[] 
                   <ListingCard key={listing.id} listing={listing} />
                 ))}
               </div>
+            )}
+
+            {/* Server-side pagination */}
+            {totalPages > 1 && (
+              <nav
+                className="mt-10 flex flex-wrap items-center justify-center gap-2"
+                aria-label="Pagination"
+              >
+                <button
+                  type="button"
+                  onClick={() => changePage(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-charcoal/10 bg-white px-3 text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/40 hover:text-burgundy disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="size-3.5" aria-hidden="true" />
+                  Previous
+                </button>
+
+                {pageWindow(currentPage, totalPages).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => changePage(p)}
+                    aria-current={p === currentPage ? "page" : undefined}
+                    className={
+                      p === currentPage
+                        ? "inline-flex size-9 items-center justify-center rounded-lg bg-burgundy text-xs font-bold text-white"
+                        : "inline-flex size-9 items-center justify-center rounded-lg border border-charcoal/10 bg-white text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/40 hover:text-burgundy"
+                    }
+                  >
+                    {p}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => changePage(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-charcoal/10 bg-white px-3 text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/40 hover:text-burgundy disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
+                </button>
+              </nav>
             )}
           </main>
         </div>

@@ -68,18 +68,14 @@ const columns = [
     title: "Explore",
     links: [
       { label: "Browse Listings", href: "/browse" },
-      { label: "Popular Categories", href: "/categories" },
-      { label: "Featured Listings", href: "/featured" },
-      { label: "How It Works", href: "/how-it-works" },
+      { label: "Categories", href: "/categories" },
     ],
   },
   {
     title: "Sell on Bechedaw",
     links: [
-      { label: "Start Selling", href: "/sell" },
-      { label: "Seller Guidelines", href: "/seller-guidelines" },
-      { label: "Listing Tips", href: "/listing-tips" },
-      { label: "Seller Dashboard", href: "/seller-dashboard" },
+      { label: "Start Selling", href: "/apply-seller" },
+      { label: "Seller Dashboard", href: "/dashboard/seller" },
     ],
   },
   {

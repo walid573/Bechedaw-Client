@@ -6,7 +6,7 @@ interface ListingSummary {
 // Returns null if listings can't be loaded, so the UI never shows fake zeros
 export async function getCategoryCounts(): Promise<Record<string, number> | null> {
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/listings`, {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/listings`, {
       next: { revalidate: 60 },
     })
     if (!res.ok) return null

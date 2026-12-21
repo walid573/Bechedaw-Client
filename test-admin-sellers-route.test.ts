@@ -57,10 +57,10 @@ describe("GET /api/admin/sellers", () => {
     const mod = await import("./src/app/api/admin/sellers/route")
 
     expect(typeof mod.GET).toBe("function")
-    expect(mod.POST).toBeUndefined()
-    expect(mod.PATCH).toBeUndefined()
-    expect(mod.DELETE).toBeUndefined()
-    expect(mod.PUT).toBeUndefined()
+    expect((mod as Record<string, unknown>).POST).toBeUndefined()
+    expect((mod as Record<string, unknown>).PATCH).toBeUndefined()
+    expect((mod as Record<string, unknown>).DELETE).toBeUndefined()
+    expect((mod as Record<string, unknown>).PUT).toBeUndefined()
   })
 
   it("preserves backend error statuses", async () => {

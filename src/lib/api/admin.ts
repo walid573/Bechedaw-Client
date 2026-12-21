@@ -891,7 +891,7 @@ export async function fetchAdminPayments(params: {
   }
 }
 
-export async function fetchPublicCategories(): Promise<Array<{ id: string; name: string }>> {
+export async function fetchPublicCategories(): Promise<Array<{ id: string; name: string; slug: string }>> {
   const apiBase = (
     process.env.NEXT_PUBLIC_API_URL ??
     process.env.NEXT_PUBLIC_AUTH_URL ??
@@ -907,8 +907,9 @@ export async function fetchPublicCategories(): Promise<Array<{ id: string; name:
       .map((cat) => ({
         id: String(cat._id ?? cat.id ?? ""),
         name: cat.name,
+        slug: cat.slug ?? "",
       }))
-      .filter((cat) => cat.id && cat.name)
+      .filter((cat) => cat.id && cat.name && cat.slug)
   } catch {
     return []
   }
