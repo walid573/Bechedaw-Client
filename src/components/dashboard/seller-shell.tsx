@@ -11,6 +11,7 @@ import {
   Menu,
   Package,
   PlusCircle,
+  Receipt,
   Settings,
   ShoppingBag,
   X,
@@ -35,6 +36,7 @@ export const SELLER_NAV_ITEMS: SellerNavItem[] = [
   { label: "My Listings", href: "/dashboard/seller/listings", icon: Package, ready: true },
   { label: "Create Listing", href: "/listing/create", icon: PlusCircle, ready: true },
   { label: "Orders", href: "/dashboard/seller/orders", icon: ShoppingBag, ready: true },
+  { label: "My Purchases", href: "/dashboard/seller/purchases", icon: Receipt, ready: true },
   { label: "Settings", href: "/dashboard/seller/settings", icon: Settings, ready: true },
 ]
 

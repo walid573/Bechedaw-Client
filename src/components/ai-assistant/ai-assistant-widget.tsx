@@ -5,9 +5,14 @@ import { Sparkles, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { askAssistant } from "@/lib/api/ai"
 import type { ConversationMessage, RecommendedListing } from "@/lib/api/ai"
+import { AssistantMarkdown } from "./assistant-markdown"
+import { formatConditionLabel } from "./condition-label"
 
 const BURGUNDY = "#702D3C"
 const BURGUNDY_LIGHT = "bg-burgundy/10"
+
+/** Matches the server's Zod cap on `conversation` (see `assistantRequestSchema`). */
+const MAX_CONVERSATION_MESSAGES = 10
 const BURGUNDY_TEXT = "text-burgundy"
 const CHARCOAL = "#292326"
 const CHARCOAL_MUTED = "text-charcoal/50"
@@ -19,6 +24,11 @@ interface Message {
   role: "user" | "assistant"
   content: string
   listings?: RecommendedListing[]
+}
+
+interface PendingRequest {
+  message: string
+  conversation: ConversationMessage[]
 }
 
 const SUGGESTED_PROMPTS = [
@@ -34,7 +44,7 @@ export default function AiAssistantWidget() {
   const [input, setInput] = React.useState("")
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const [pendingMessage, setPendingMessage] = React.useState<string | null>(null)
+  const [pendingRequest, setPendingRequest] = React.useState<PendingRequest | null>(null)
   const messagesEndRef = React.useRef<HTMLDivElement>(null)
   const sendingRef = React.useRef(false)
 
@@ -46,30 +56,23 @@ export default function AiAssistantWidget() {
     scrollToBottom()
   }, [messages])
 
-  const handleSend = async (prompt?: string) => {
-    const text = (prompt ?? input).trim()
-    if (!text || loading || sendingRef.current) return
+  const runRequest = async (request: PendingRequest) => {
+    if (sendingRef.current) return
 
     // Close the double-submit gap before React commits the loading state.
     sendingRef.current = true
-    const userMessage: Message = { role: "user", content: text }
-    setMessages((prev) => [...prev, userMessage])
     setLoading(true)
     setError(null)
-    // Keep the draft visible until the request is accepted. If the user typed
-    // more while waiting, that newer text is preserved.
-    setPendingMessage(text)
-
-    const history: ConversationMessage[] = messages.map((m) => ({
-      role: m.role,
-      text: m.content,
-    }))
 
     try {
-      const response = await askAssistant({ message: text, conversation: history })
+      const response = await askAssistant(request)
       if (response.success) {
-        setInput((current) => (current.trim() === text ? "" : current))
-        setPendingMessage(null)
+        // Clear the draft only after a successful response. Keep any newer
+        // text the user typed while waiting.
+        setInput((current) =>
+          current.trim() === request.message ? "" : current,
+        )
+        setPendingRequest((current) => (current === request ? null : current))
         setMessages((prev) => [
           ...prev,
           {
@@ -93,6 +96,32 @@ export default function AiAssistantWidget() {
       sendingRef.current = false
       setLoading(false)
     }
+  }
+
+  const handleSend = async (prompt?: string) => {
+    const text = (prompt ?? input).trim()
+    if (!text || loading || sendingRef.current) return
+
+    const request: PendingRequest = {
+      message: text,
+      conversation: messages
+        .slice(-MAX_CONVERSATION_MESSAGES)
+        .map((m) => ({
+          role: m.role,
+          text: m.content,
+        })),
+    }
+
+    // Append the user's message once. Retries reuse this pending request
+    // instead of adding a duplicate bubble, and keep the draft until success.
+    setMessages((prev) => [...prev, { role: "user", content: text }])
+    setPendingRequest(request)
+    await runRequest(request)
+  }
+
+  const handleRetry = () => {
+    if (sendingRef.current || !pendingRequest) return
+    void runRequest(pendingRequest)
   }
 
   const toggleOpen = () => setIsOpen((prev) => !prev)
@@ -197,7 +226,11 @@ export default function AiAssistantWidget() {
                         : "bg-white border border-burgundy/10 rounded-tl-sm text-charcoal",
                     )}
                   >
-                    <p>{message.content}</p>
+                    {message.role === "assistant" ? (
+                      <AssistantMarkdown content={message.content} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    )}
                     {message.listings && message.listings.length > 0 && (
                       <div className="mt-3 space-y-2">
                         <p className="text-[10px] font-semibold text-charcoal/50 uppercase tracking-wider">
@@ -220,7 +253,7 @@ export default function AiAssistantWidget() {
                               </p>
                             </div>
                             <span className="text-[10px] font-medium text-charcoal/60 bg-charcoal/5 px-1.5 py-0.5 rounded">
-                              {listing.condition}
+                              {formatConditionLabel(listing.condition)}
                             </span>
                           </a>
                         ))}
@@ -267,54 +300,8 @@ export default function AiAssistantWidget() {
                   <div className="bg-white border border-burgundy/10 rounded-xl rounded-tl-sm px-3 py-2.5 shadow-sm">
                     <p className="text-sm text-charcoal/60">{error}</p>
                     <button
-                      disabled={loading || !pendingMessage}
-                      onClick={() => {
-                        if (sendingRef.current || !pendingMessage) return
-                        setError(null)
-                        const retryText = pendingMessage
-                        sendingRef.current = true
-                        setMessages((prev) => [
-                          ...prev,
-                          { role: "user", content: retryText },
-                        ])
-                        setLoading(true)
-                        const history: ConversationMessage[] = messages.map((m) => ({
-                          role: m.role,
-                          text: m.content,
-                        }))
-                        askAssistant({ message: retryText, conversation: history })
-                          .then((response) => {
-                            if (response.success) {
-                              setInput((current) =>
-                                current.trim() === retryText ? "" : current,
-                              )
-                              setPendingMessage(null)
-                              setMessages((prev) => [
-                                ...prev,
-                                {
-                                  role: "assistant",
-                                  content: response.data.answer,
-                                  listings: response.data.recommendedListings,
-                                },
-                              ])
-                            } else {
-                              throw new Error(
-                                response.error?.details?.retryAfterSeconds
-                                  ? `Rate limited. Retry after ${response.error.details.retryAfterSeconds}s.`
-                                  : response.message || "Failed to get response.",
-                              )
-                            }
-                          })
-                          .catch((err: unknown) => {
-                            const message =
-                              err instanceof Error ? err.message : "Something went wrong."
-                            setError(message)
-                          })
-                          .finally(() => {
-                            setLoading(false)
-                            sendingRef.current = false
-                          })
-                      }}
+                      disabled={loading || !pendingRequest}
+                      onClick={handleRetry}
                       className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-burgundy underline-offset-4 hover:decoration-burgundy transition-colors"
                     >
                       Try again

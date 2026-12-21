@@ -8,6 +8,7 @@ describe("Seller sidebar navigation", () => {
       "My Listings",
       "Create Listing",
       "Orders",
+      "My Purchases",
       "Settings",
     ])
     expect(SELLER_NAV_ITEMS.some((item) => item.label === "Profile")).toBe(false)
@@ -29,6 +30,7 @@ describe("Seller sidebar navigation", () => {
     expect(byLabel["My Listings"]).toBe("/dashboard/seller/listings")
     expect(byLabel["Create Listing"]).toBe("/listing/create")
     expect(byLabel["Orders"]).toBe("/dashboard/seller/orders")
+    expect(byLabel["My Purchases"]).toBe("/dashboard/seller/purchases")
   })
 })
 

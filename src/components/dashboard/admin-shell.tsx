@@ -13,6 +13,9 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Star,
+  Store,
+  Tags,
   Users,
   X,
   type LucideIcon,
@@ -53,6 +56,9 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { label: "Listings", href: "/dashboard/admin/listings", icon: Package, ready: true },
   { label: "Orders", href: "/dashboard/admin/orders", icon: ShoppingBag, ready: true },
   { label: "Payments", href: "/dashboard/admin/payments", icon: Banknote, ready: true },
+  { label: "Categories", href: "/dashboard/admin/categories", icon: Tags, ready: true },
+  { label: "Reviews", href: "/dashboard/admin/reviews", icon: Star, ready: true },
+  { label: "Sellers", href: "/dashboard/admin/sellers", icon: Store, ready: true },
   { label: "Settings", href: "/dashboard/admin/settings", icon: Settings, ready: true },
 ]
 

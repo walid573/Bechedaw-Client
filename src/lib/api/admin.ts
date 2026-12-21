@@ -210,6 +210,220 @@ export interface AdminListingsResponse {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Admin overview (platform statistics)                                        */
+/* -------------------------------------------------------------------------- */
+
+/** Mirrors `AdminOverviewPayload` from `bechedaw-server/src/services/admin-overview.ts`. */
+export interface AdminOverviewData {
+  generatedAt: string
+  users: {
+    total: number
+    buyers: number
+    sellers: number
+    admins: number
+    banned: number
+  }
+  listings: {
+    total: number
+    active: number
+    pending: number
+    sold: number
+    rejected: number
+  }
+  orders: {
+    total: number
+    pending: number
+    paid: number
+    delivered: number
+    failed: number
+    cancelled: number
+  }
+  payments: {
+    total: number
+    paid: number
+    pending: number
+    failed: number
+    expired: number
+    refunded: number
+    requiresManualReview: number
+  }
+  sellerApplications: {
+    total: number
+    pending: number
+    approved: number
+    rejected: number
+  }
+  reviews: { total: number; averageRating: number }
+  revenue: {
+    grossOrderAmount: number
+    settledPaymentAmount: number
+    refundedPaymentAmount: number
+    currency: string
+  }
+  monthly: Array<{
+    month: string
+    label: string
+    listings: number
+    orders: number
+    applications: number
+    revenue: number
+  }>
+  listingStatus: Array<{
+    status: AdminListingStatus
+    count: number
+    percent: number
+  }>
+  orderStatus: Array<{
+    status: AdminOrderStatus
+    count: number
+    percent: number
+  }>
+  topCategories: Array<{
+    id: string
+    name: string
+    count: number
+    percent: number
+  }>
+  recentActivity: Array<{
+    id: string
+    type: "listing" | "order" | "application" | "user"
+    title: string
+    subtitle: string
+    createdAt: string
+  }>
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin category management                                                   */
+/* -------------------------------------------------------------------------- */
+
+/** Mirrors `AdminCategoryDto` from `bechedaw-server/src/services/admin-category.ts`. */
+export interface AdminCategoryItem {
+  id: string
+  name: string
+  slug: string
+  description: string | null
+  listingCount: number
+  childCategoryCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminCategoriesCounts {
+  total: number
+  deletable: number
+  inUse: number
+}
+
+export interface AdminCategoriesResponse {
+  items: AdminCategoryItem[]
+  meta: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+    hasNext: boolean
+    counts: AdminCategoriesCounts
+  }
+}
+
+export interface AdminCategoryInput {
+  name: string
+  description?: string
+  slug?: string
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin review moderation                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Mirrors `AdminReviewDto` from `bechedaw-server/src/services/admin-review.ts`. */
+export interface AdminReviewItem {
+  id: string
+  rating: number
+  comment: string
+  createdAt: string
+  reviewer: { id: string; name: string; email: string } | null
+  seller: { id: string; name: string } | null
+  listing: { id: string; title: string; image: string | null } | null
+  order: { id: string; orderNumber: string; status: string } | null
+}
+
+export interface AdminReviewsCounts {
+  total: number
+  rating1: number
+  rating2: number
+  rating3: number
+  rating4: number
+  rating5: number
+}
+
+export interface AdminReviewsResponse {
+  items: AdminReviewItem[]
+  meta: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+    hasNext: boolean
+    counts: AdminReviewsCounts
+  }
+}
+
+export interface AdminReviewRemovalResult {
+  id: string
+  orderId: string
+  notified: { seller: boolean; reviewer: boolean }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin seller management                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Mirrors `AdminSellerDto` from `bechedaw-server/src/services/admin-seller.ts`. */
+export interface AdminSellerItem {
+  id: string
+  name: string
+  email: string
+  image: string | null
+  role: AdminUserRole
+  sellerStatus: AdminSellerStatus
+  isBanned: boolean
+  createdAt: string
+  listingCount: number
+  application: {
+    id: string
+    status: SellerApplicationStatus
+    businessName: string | null
+    businessDescription: string | null
+    phone: string | null
+    city: string | null
+    reason: string | null
+    submittedAt: string | null
+  } | null
+}
+
+export interface AdminSellersCounts {
+  total: number
+  approved: number
+  pending: number
+  rejected: number
+  banned: number
+}
+
+export interface AdminSellersResponse {
+  items: AdminSellerItem[]
+  meta: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+    hasNext: boolean
+    counts: AdminSellersCounts
+  }
+}
+
 export interface PublicCategoryItem {
   _id?: string
   id?: string
@@ -248,6 +462,163 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<ApiSucce
   }
 
   return parsed
+}
+
+/**
+ * Loads the aggregated platform statistics rendered by the admin overview.
+ * All figures are computed by the backend; this only transports them.
+ */
+export async function fetchAdminOverview(): Promise<AdminOverviewData> {
+  const json = await requestJson<AdminOverviewData>("/api/admin/overview")
+  return json.data
+}
+
+/* -------------------------------------------------------------------------- */
+/* Categories                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export async function fetchAdminCategories(params: {
+  search?: string
+  sort?: "name_asc" | "name_desc" | "newest" | "oldest"
+  page?: number
+  limit?: number
+}): Promise<AdminCategoriesResponse> {
+  const qs = new URLSearchParams()
+  if (params.search?.trim()) qs.set("search", params.search.trim())
+  if (params.sort && params.sort !== "name_asc") qs.set("sort", params.sort)
+  qs.set("page", String(params.page ?? 1))
+  qs.set("limit", String(params.limit ?? 12))
+
+  const json = await requestJson<AdminCategoryItem[]>(`/api/admin/categories?${qs.toString()}`)
+  const meta = (json.meta ?? {}) as Partial<AdminCategoriesResponse["meta"]>
+  return {
+    items: json.data,
+    meta: {
+      page: meta.page ?? 1,
+      limit: meta.limit ?? 12,
+      total: meta.total ?? json.data.length,
+      totalPages: meta.totalPages ?? 1,
+      hasNext: Boolean(meta.hasNext),
+      counts: meta.counts ?? { total: json.data.length, deletable: 0, inUse: 0 },
+    },
+  }
+}
+
+export async function createAdminCategory(input: AdminCategoryInput): Promise<AdminCategoryItem> {
+  const json = await requestJson<AdminCategoryItem>("/api/admin/categories", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+  return json.data
+}
+
+export async function updateAdminCategory(
+  id: string,
+  input: Partial<AdminCategoryInput>,
+): Promise<AdminCategoryItem> {
+  const json = await requestJson<AdminCategoryItem>(
+    `/api/admin/categories/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  )
+  return json.data
+}
+
+export async function deleteAdminCategory(id: string): Promise<{ id: string }> {
+  const json = await requestJson<{ id: string }>(
+    `/api/admin/categories/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  )
+  return json.data
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reviews                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function fetchAdminReviews(params: {
+  search?: string
+  rating?: number | ""
+  sort?: "newest" | "oldest" | "rating_desc" | "rating_asc"
+  page?: number
+  limit?: number
+}): Promise<AdminReviewsResponse> {
+  const qs = new URLSearchParams()
+  if (params.search?.trim()) qs.set("search", params.search.trim())
+  if (typeof params.rating === "number") qs.set("rating", String(params.rating))
+  if (params.sort && params.sort !== "newest") qs.set("sort", params.sort)
+  qs.set("page", String(params.page ?? 1))
+  qs.set("limit", String(params.limit ?? 12))
+
+  const json = await requestJson<AdminReviewItem[]>(`/api/admin/reviews?${qs.toString()}`)
+  const meta = (json.meta ?? {}) as Partial<AdminReviewsResponse["meta"]>
+  return {
+    items: json.data,
+    meta: {
+      page: meta.page ?? 1,
+      limit: meta.limit ?? 12,
+      total: meta.total ?? json.data.length,
+      totalPages: meta.totalPages ?? 1,
+      hasNext: Boolean(meta.hasNext),
+      counts:
+        meta.counts ??
+        {
+          total: json.data.length,
+          rating1: 0,
+          rating2: 0,
+          rating3: 0,
+          rating4: 0,
+          rating5: 0,
+        },
+    },
+  }
+}
+
+export async function deleteAdminReview(
+  id: string,
+  reason: string,
+): Promise<AdminReviewRemovalResult> {
+  const json = await requestJson<AdminReviewRemovalResult>(
+    `/api/admin/reviews/${encodeURIComponent(id)}`,
+    { method: "DELETE", body: JSON.stringify({ reason }) },
+  )
+  return json.data
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sellers                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function fetchAdminSellers(params: {
+  search?: string
+  sellerStatus?: AdminSellerStatus | ""
+  isBanned?: "true" | "false" | ""
+  sort?: "newest" | "oldest"
+  page?: number
+  limit?: number
+}): Promise<AdminSellersResponse> {
+  const qs = new URLSearchParams()
+  if (params.search?.trim()) qs.set("search", params.search.trim())
+  if (params.sellerStatus) qs.set("sellerStatus", params.sellerStatus)
+  if (params.isBanned) qs.set("isBanned", params.isBanned)
+  if (params.sort && params.sort !== "newest") qs.set("sort", params.sort)
+  qs.set("page", String(params.page ?? 1))
+  qs.set("limit", String(params.limit ?? 12))
+
+  const json = await requestJson<AdminSellerItem[]>(`/api/admin/sellers?${qs.toString()}`)
+  const meta = (json.meta ?? {}) as Partial<AdminSellersResponse["meta"]>
+  return {
+    items: json.data,
+    meta: {
+      page: meta.page ?? 1,
+      limit: meta.limit ?? 12,
+      total: meta.total ?? json.data.length,
+      totalPages: meta.totalPages ?? 1,
+      hasNext: Boolean(meta.hasNext),
+      counts:
+        meta.counts ??
+        { total: json.data.length, approved: 0, pending: 0, rejected: 0, banned: 0 },
+    },
+  }
 }
 
 export async function fetchAdminUsers(params: {

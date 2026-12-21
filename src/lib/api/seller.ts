@@ -379,6 +379,69 @@ export function normalizeCategories(raw: unknown): CategorySummary[] {
 /* Listing creation API client                                                */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/* Listing editing                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Full seller-owned listing returned by `GET /api/v1/listings/:id` (owner). */
+export interface SellerListingDetail {
+  id: string
+  title: string
+  description: string
+  price: number
+  currency: "BDT"
+  condition: SellerListingCondition
+  status: SellerListingStatus
+  images: string[]
+  location: string | null
+  /** MongoDB ObjectId of the listing category. */
+  categoryId: string
+  sellerId: string
+  rejectionReason: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** Fields accepted by `PATCH /api/v1/listings/:id` (owner only). */
+export interface UpdateListingRequest {
+  title?: string
+  description?: string
+  price?: number
+  categoryId?: string
+  condition?: "new" | "like_new" | "good" | "fair"
+  images?: string[]
+  location?: string
+}
+
+export type UpdateListingResponse = ApiResponse<SellerListingDetail>
+
+/**
+ * PATCHes a seller-owned listing through the Next proxy
+ * `PATCH /api/seller/listings/:id`, which forwards to
+ * `PATCH /api/v1/listings/:id` with a server-minted JWT.
+ *
+ * Ownership, field allowlisting and moderation rules are all enforced by the
+ * backend; this only transports the payload.
+ */
+export async function updateSellerListing(
+  listingId: string,
+  payload: UpdateListingRequest,
+): Promise<{ status: number; body: UpdateListingResponse }> {
+  const res = await fetch(`/api/seller/listings/${encodeURIComponent(listingId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  })
+  const body = (await res.json().catch(() => null)) as UpdateListingResponse | null
+  return {
+    status: res.status,
+    body:
+      body ??
+      { success: false, message: "Request failed.", error: { code: "UNKNOWN_ERROR" } },
+  }
+}
+
 /**
  * Calls the frontend proxy `POST /api/listings`, which forwards to the
  * Express backend. Returns the raw status and parsed envelope so the caller

@@ -57,7 +57,11 @@ export async function POST(request: Request) {
     })
 
     const data = await res.json()
-    return NextResponse.json(data, { status: res.status })
+    const retryAfter = res.headers.get("retry-after")
+    return NextResponse.json(data, {
+      status: res.status,
+      ...(retryAfter ? { headers: { "Retry-After": retryAfter } } : {}),
+    })
   } catch {
     return NextResponse.json(
       {

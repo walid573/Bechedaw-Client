@@ -23,8 +23,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return
     }
 
+    // Authenticated but opening another role's section: send them to the
+    // dedicated 403 page instead of silently bouncing them to their own
+    // dashboard. Backend RBAC still rejects every cross-role API call.
     if (!inOwnSection) {
-      router.replace(DASHBOARD_HOME[role])
+      router.replace("/unauthorized")
     }
   }, [hydrated, role, inOwnSection, router])
 
@@ -35,7 +38,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         aria-live="polite"
         className="flex min-h-svh w-full items-center justify-center bg-warm-ivory"
       >
-        <span className="text-sm text-charcoal/55">Loading your dashboard…</span>
+        <span className="text-sm text-charcoal/55">
+          {hydrated && user && !inOwnSection
+            ? "Checking your access…"
+            : "Loading your dashboard…"}
+        </span>
       </div>
     )
   }

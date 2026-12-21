@@ -11,6 +11,7 @@ import {
   Clock3,
   MapPin,
   Package,
+  Pencil,
   Plus,
   Search,
   SearchX,
@@ -115,7 +116,7 @@ function ListingCard({ listing }: { listing: SellerListing }) {
         </dl>
 
         <div className="mt-auto pt-4">
-          <div className="flex min-h-9 items-center justify-between gap-2 border-t border-burgundy/10 pt-3.5">
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-burgundy/10 pt-3.5">
             {canViewPublicly ? (
               <Link
                 href={`/listing/${listing.publicId}`}
@@ -128,7 +129,7 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
             ) : (
-              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-charcoal/55">
+              <p className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-charcoal/55">
                 {listing.status === "pending" && (
                   <>
                     <Clock3 className="size-3.5 shrink-0 text-burgundy/60" aria-hidden="true" />
@@ -148,6 +149,21 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                   </>
                 )}
               </p>
+            )}
+
+            {/* Sold listings are historical records and are not editable. */}
+            {listing.status !== "sold" && (
+              <Link
+                href={`/dashboard/seller/listings/${listing.id}/edit`}
+                aria-label={`Edit ${listing.title}`}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy",
+                  focusRing,
+                )}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Edit
+              </Link>
             )}
           </div>
         </div>

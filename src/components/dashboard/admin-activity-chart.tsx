@@ -23,7 +23,7 @@ export function AdminActivityChart({ points }: { points: AdminActivityPoint[] })
     <div
       className="h-[220px] w-full min-w-0 sm:h-[240px]"
       role="img"
-      aria-label="Sample marketplace activity chart showing monthly new listings and completed orders"
+      aria-label="Marketplace activity chart showing monthly new listings and completed orders"
     >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart

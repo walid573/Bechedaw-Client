@@ -261,14 +261,44 @@ describe("Successful API response", () => {
     await waitFor(() => {
       inDocument(screen.getByText("MacBook Air M2"))
       inDocument(screen.getByText("৳85,000"))
-      inDocument(screen.getByText("like_new"))
+      inDocument(screen.getByText("Like New"))
     }, { timeout: 5000 })
 
     await waitFor(() => {
       inDocument(screen.getByText("Dell XPS 13"))
       inDocument(screen.getByText("৳72,000"))
-      inDocument(screen.getByText("good"))
+      inDocument(screen.getByText("Good"))
     }, { timeout: 5000 })
+    expect(screen.queryByText("like_new")).toBeNull()
+  })
+
+  it("formats all condition enum values as friendly labels", async () => {
+    mockAskAssistant.setResolved({
+      success: true,
+      data: {
+        answer: "Here are four options.",
+        recommendedListings: [
+          { id: "64f1a2b3c4d5e6f7a8b9c101", title: "Item New", price: 1000, condition: "new" },
+          { id: "64f1a2b3c4d5e6f7a8b9c102", title: "Item Like New", price: 2000, condition: "like_new" },
+          { id: "64f1a2b3c4d5e6f7a8b9c103", title: "Item Good", price: 3000, condition: "good" },
+          { id: "64f1a2b3c4d5e6f7a8b9c104", title: "Item Fair", price: 4000, condition: "fair" },
+        ],
+        disclaimer: "Suggestions are based on listings currently available on Bechedaw.",
+      },
+    })
+
+    sendInputText("Show me all conditions.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText("New"))
+      inDocument(screen.getByText("Like New"))
+      inDocument(screen.getByText("Good"))
+      inDocument(screen.getByText("Fair"))
+    })
+    expect(screen.queryByText("new")).toBeNull()
+    expect(screen.queryByText("like_new")).toBeNull()
+    expect(screen.queryByText("good")).toBeNull()
+    expect(screen.queryByText("fair")).toBeNull()
   })
 
   it("renders a View Product link with the correct listing href", async () => {
@@ -291,6 +321,100 @@ describe("Successful API response", () => {
 
     const viewLink = screen.getByRole("link", { name: /View iPhone 14/i })
     hasAttribute(viewLink, "href", "/listing/abc123def456ghi789jkl012")
+  })
+})
+
+describe("Markdown rendering", () => {
+  beforeEach(() => {
+    resetMock()
+    renderWidgetOpen()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("renders paragraphs, bold, inline code, bullet lists, and line breaks", async () => {
+    mockAskAssistant.setResolved({
+      success: true,
+      data: {
+        answer:
+          "Here are **top picks**:\n\n- First `item`\n- Second item\n\nLine one\nLine two",
+        recommendedListings: [],
+        disclaimer: "",
+      },
+    })
+
+    sendInputText("Show me picks.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText("top picks"))
+    })
+
+    const log = screen.getByRole("log")
+    const strong = screen.getByText("top picks")
+    expect(strong.tagName).toBe("STRONG")
+    const code = screen.getByText("item")
+    expect(code.tagName).toBe("CODE")
+    expect(log.querySelectorAll("li").length).toBe(2)
+    expect(log.querySelectorAll("br").length).toBe(1)
+    const answerParagraphs = Array.from(log.querySelectorAll("p")).filter(
+      (p) => p.textContent !== "Show me picks.",
+    )
+    expect(answerParagraphs.length).toBe(2)
+    expect((log.textContent ?? "").includes("**")).toBe(false)
+    expect((log.textContent ?? "").includes("`")).toBe(false)
+  })
+
+  it("renders raw HTML and malicious input as harmless text", async () => {
+    const malicious =
+      '<img src=x onerror="alert(1)"> <script>alert("xss")</script> <a href="javascript:alert(1)">click</a>\n\n[bad](javascript:alert(1)) **safe bold**'
+    mockAskAssistant.setResolved({
+      success: true,
+      data: {
+        answer: malicious,
+        recommendedListings: [],
+        disclaimer: "",
+      },
+    })
+
+    sendInputText("Render unsafe markup.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText("safe bold"))
+    })
+
+    const log = screen.getByRole("log")
+    expect(log.querySelector("img")).toBeNull()
+    expect(log.querySelector("script")).toBeNull()
+    expect(log.querySelector("a")).toBeNull()
+    expect(log.querySelector("[onerror]")).toBeNull()
+    expect(log.textContent ?? "").toContain('<img src=x onerror="alert(1)">')
+    expect(log.textContent ?? "").toContain('<script>alert("xss")</script>')
+    expect(log.textContent ?? "").toContain("[bad](javascript:alert(1))")
+    expect(screen.getByText("safe bold").tagName).toBe("STRONG")
+  })
+
+  it("keeps bold text containing inline code safe", async () => {
+    mockAskAssistant.setResolved({
+      success: true,
+      data: {
+        answer: "**Condition: `like_new`**",
+        recommendedListings: [],
+        disclaimer: "",
+      },
+    })
+
+    sendInputText("Explain conditions.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText("like_new"))
+    })
+
+    const log = screen.getByRole("log")
+    expect(log.querySelector("strong code")?.textContent).toBe("like_new")
+    expect((log.textContent ?? "").includes("**")).toBe(false)
+    expect((log.textContent ?? "").includes("`")).toBe(false)
   })
 })
 
@@ -406,6 +530,94 @@ describe("API error and retry", () => {
     await waitFor(() => {
       inDocument(screen.getByText("Recovered."))
     })
+  })
+
+  it("retries without duplicating the user message and clears the draft on success", async () => {
+    let callCount = 0
+    mockAskAssistant.setImplementation(async () => {
+      callCount++
+      if (callCount === 1) {
+        throw new Error("Network down")
+      }
+      return {
+        success: true,
+        data: { answer: "Recovered.", recommendedListings: [], disclaimer: "" },
+      }
+    })
+
+    sendInputText("Find a phone under ৳30,000.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText(/Network down/i))
+    })
+
+    const textarea = screen.getByLabelText("Ask the assistant") as HTMLTextAreaElement
+    expect(textarea.value).toBe("Find a phone under ৳30,000.")
+    const log = screen.getByRole("log")
+    const userBubbles = Array.from(log.querySelectorAll("p")).filter(
+      (p) => p.textContent === "Find a phone under ৳30,000.",
+    )
+    expect(userBubbles.length).toBe(1)
+    expect(askCalls.length).toBe(1)
+    expect(askCalls[0]).toEqual({
+      message: "Find a phone under ৳30,000.",
+      conversation: [],
+    })
+
+    click(screen.getByRole("button", { name: /Try again/i }))
+
+    await waitFor(() => {
+      inDocument(screen.getByText("Recovered."))
+    })
+
+    expect(askCalls.length).toBe(2)
+    // Retry reuses the original request; the failed user message is not
+    // appended as conversation history or as a second bubble.
+    expect(askCalls[1]).toEqual({
+      message: "Find a phone under ৳30,000.",
+      conversation: [],
+    })
+    const retryLog = screen.getByRole("log")
+    expect(
+      Array.from(retryLog.querySelectorAll("p")).filter(
+        (p) => p.textContent === "Find a phone under ৳30,000.",
+      ).length,
+    ).toBe(1)
+    expect(screen.getAllByText("Recovered.").length).toBe(1)
+    expect(
+      (screen.getByLabelText("Ask the assistant") as HTMLTextAreaElement).value,
+    ).toBe("")
+  })
+
+  it("preserves the draft and original message when a retry also fails", async () => {
+    mockAskAssistant.setRejected(new Error("Network down"))
+
+    sendInputText("Find a phone under ৳30,000.")
+
+    await waitFor(() => {
+      inDocument(screen.getByText(/Network down/i))
+    })
+
+    click(screen.getByRole("button", { name: /Try again/i }))
+
+    await waitFor(() => {
+      expect(askCalls.length).toBe(2)
+    })
+
+    await waitFor(() => {
+      const retryButton = screen.getByRole("button", { name: /Try again/i }) as HTMLButtonElement
+      expect(retryButton.disabled).toBe(false)
+    })
+
+    const failedRetryLog = screen.getByRole("log")
+    expect(
+      Array.from(failedRetryLog.querySelectorAll("p")).filter(
+        (p) => p.textContent === "Find a phone under ৳30,000.",
+      ).length,
+    ).toBe(1)
+    expect(
+      (screen.getByLabelText("Ask the assistant") as HTMLTextAreaElement).value,
+    ).toBe("Find a phone under ৳30,000.")
   })
 })
 
