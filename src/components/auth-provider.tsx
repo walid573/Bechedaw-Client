@@ -1,20 +1,16 @@
 "use client"
 
 import * as React from "react"
-import type { AppUser, SellerStatus, UserRole } from "@/lib/types"
-import type { ApiResponse } from "@/lib/api/types"
+import type { AppUser } from "@/lib/types"
 import { authClient } from "@/lib/auth-client"
+import {
+  fetchMarketplaceProfile,
+  refreshAuthenticatedProfile,
+  resolveAuthenticatedUser,
+  type MarketplaceProfile,
+} from "@/lib/auth-profile"
 
 export type AuthResult = { ok: true } | { ok: false; error: string }
-
-interface MarketplaceProfile {
-  id: string
-  name: string
-  email: string
-  image: string | null
-  role: UserRole
-  sellerStatus: SellerStatus
-}
 
 interface AuthContextValue {
   user: AppUser | null
@@ -26,19 +22,6 @@ interface AuthContextValue {
 }
 
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined)
-
-function normalizeRole(value: unknown): UserRole {
-  return value === "seller" || value === "admin" ? value : "user"
-}
-
-function normalizeSellerStatus(value: unknown): SellerStatus | undefined {
-  return value === "none" ||
-    value === "pending" ||
-    value === "approved" ||
-    value === "rejected"
-    ? value
-    : undefined
-}
 
 function authErrorMessage(error: { code?: string; message?: string } | null): string {
   switch (error?.code) {
@@ -60,30 +43,6 @@ function authErrorMessage(error: { code?: string; message?: string } | null): st
 
 const NETWORK_ERROR = "We couldn't reach the auth service. Check your connection and try again."
 
-async function fetchMarketplaceProfile(): Promise<{
-  ok: boolean
-  status: number
-  profile: MarketplaceProfile | null
-}> {
-  try {
-    const res = await fetch("/api/me", {
-      method: "GET",
-      headers: { accept: "application/json" },
-      cache: "no-store",
-    })
-    if (!res.ok) {
-      return { ok: false, status: res.status, profile: null }
-    }
-    const body = (await res.json()) as ApiResponse<{ user: MarketplaceProfile }>
-    if (!body.success || !body.data?.user) {
-      return { ok: false, status: res.status, profile: null }
-    }
-    return { ok: true, status: res.status, profile: body.data.user }
-  } catch {
-    return { ok: false, status: 0, profile: null }
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession()
   const sessionUser = session?.user
@@ -100,28 +59,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileLoadedFor(null)
       return null
     }
-    const result = await fetchMarketplaceProfile()
-    if (result.ok && result.profile) {
-      setProfile(result.profile)
+    // Refresh the marketplace profile and the BetterAuth session together so
+    // role/sellerStatus/avatar come from the authoritative marketplace record.
+    const refreshed = await refreshAuthenticatedProfile({
+      sessionUserId,
+      refetchSession: refetch,
+    })
+    if (refreshed) {
+      setProfile(refreshed)
       setProfileUserId(sessionUserId)
       setProfileLoadedFor(sessionUserId)
-      return result.profile
+      return refreshed
     }
     // Never fall back to a stale BetterAuth session role on auth failure or error.
     setProfile(null)
     setProfileUserId(null)
     setProfileLoadedFor(sessionUserId)
     return null
-  }, [sessionUserId])
+  }, [sessionUserId, refetch])
 
   React.useEffect(() => {
-    if (isPending) return
-    if (!sessionUserId) {
-      setProfile(null)
-      setProfileUserId(null)
-      setProfileLoadedFor(null)
-      return
-    }
+    if (isPending || !sessionUserId) return
     let cancelled = false
     void fetchMarketplaceProfile().then((result) => {
       if (cancelled) return
@@ -143,23 +101,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const activeProfile =
     sessionUserId && profileUserId === sessionUserId ? profile : null
 
-  // Role and sellerStatus ALWAYS come from the authoritative marketplace profile
-  // returned by GET /api/v1/me — never from the BetterAuth session.
-  const user: AppUser | null =
-    sessionUser && activeProfile
-      ? {
-          id: activeProfile.id,
-          name: activeProfile.name || sessionUser.name,
-          email: activeProfile.email || sessionUser.email,
-          image: activeProfile.image || sessionUser.image || "/avatar-demo.svg",
-          role: normalizeRole(activeProfile.role),
-          sellerStatus: normalizeSellerStatus(activeProfile.sellerStatus),
-          emailVerified:
-            typeof (sessionUser as { emailVerified?: unknown })?.emailVerified === "boolean"
-              ? (sessionUser as { emailVerified: boolean }).emailVerified
-              : undefined,
-        }
-      : null
+  // Role, sellerStatus and avatar ALWAYS come from the authoritative
+  // marketplace profile returned by GET /api/v1/me - never from BetterAuth.
+  const user: AppUser | null = resolveAuthenticatedUser(sessionUser, activeProfile)
 
   async function login(
     email: string,

@@ -23,6 +23,8 @@ export interface BuyerProfileUpdateInput {
   bio?: string
   language?: "en" | "bn"
   currency?: "BDT" | "USD"
+  /** Cloudinary avatar URL, or null/"" to clear the custom avatar. */
+  image?: string | null
 }
 
 export interface BuyerOrderSummary {

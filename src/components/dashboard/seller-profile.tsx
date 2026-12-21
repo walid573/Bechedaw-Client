@@ -1,15 +1,14 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth-provider"
+import { AvatarUploader } from "@/components/dashboard/avatar-uploader"
 import {
   ArrowUpRight,
   BadgeCheck,
   CalendarDays,
-  Camera,
   CircleX,
   Globe,
   LoaderCircle,
@@ -17,10 +16,14 @@ import {
   Pencil,
   Save,
   ShieldCheck,
-  Trash,
   Wallet,
 } from "lucide-react"
-import type { SellerProfile, SellerProfileUpdate } from "@/lib/api/seller"
+import {
+  updateSellerProfile,
+  type SellerProfile,
+  type SellerProfileUpdate,
+} from "@/lib/api/seller"
+import { persistSellerAvatar } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
 
 interface ProfileDraft {
@@ -28,7 +31,6 @@ interface ProfileDraft {
   phone: string
   city: string
   bio: string
-  image: string
   language: "en" | "bn"
   currency: "BDT" | "USD"
 }
@@ -39,7 +41,6 @@ function draftFromProfile(profile: SellerProfile): ProfileDraft {
     phone: profile.phone ?? "",
     city: profile.city ?? "",
     bio: profile.bio ?? "",
-    image: profile.avatar?.startsWith("/avatar-demo.svg") ? "" : (profile.avatar ?? ""),
     language: profile.language ?? "en",
     currency: profile.currency ?? "BDT",
   }
@@ -104,21 +105,57 @@ function InfoRow({
 
 export function SellerProfile({ profile }: { profile: SellerProfile }) {
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, refreshProfile } = useAuth()
   const [draft, setDraft] = React.useState<ProfileDraft>(() => draftFromProfile(profile))
   const [editing, setEditing] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
-  const [uploading, setUploading] = React.useState(false)
+  const [avatarDirty, setAvatarDirty] = React.useState(false)
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "error"
     message: string
   } | null>(null)
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const dirty = React.useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(draftFromProfile(profile)),
     [draft, profile],
   )
+  const hasUnsavedChanges = (editing && dirty) || avatarDirty
+
+  // Warn before leaving the page while profile edits are unsaved.
+  React.useEffect(() => {
+    if (!hasUnsavedChanges) return
+
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ""
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [hasUnsavedChanges])
+
+  // Also guard in-app links (sidebar, account menu) which don't fire beforeunload.
+  React.useEffect(() => {
+    if (!hasUnsavedChanges) return
+
+    function handleDocumentClick(event: MouseEvent) {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+      const anchor = target.closest("a[href]")
+      if (!(anchor instanceof HTMLAnchorElement)) return
+
+      const href = anchor.getAttribute("href")
+      if (!href || !href.startsWith("/") || href === window.location.pathname) return
+
+      if (!window.confirm("You have unsaved changes. Leave this page anyway?")) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+
+    document.addEventListener("click", handleDocumentClick, true)
+    return () => document.removeEventListener("click", handleDocumentClick, true)
+  }, [hasUnsavedChanges])
 
   function setField<K extends keyof ProfileDraft>(field: K, value: ProfileDraft[K]) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -134,58 +171,6 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
     setDraft(draftFromProfile(profile))
     setEditing(false)
     setFeedback(null)
-  }
-
-  async function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (!file) return
-
-    setUploading(true)
-    setFeedback(null)
-    try {
-      const form = new FormData()
-      form.append("file", file)
-      const res = await fetch("/api/uploads/avatars", { method: "POST", body: form })
-      let payload: unknown = null
-      try {
-        payload = await res.json()
-      } catch {
-        payload = null
-      }
-      const url =
-        payload &&
-        typeof payload === "object" &&
-        (payload as { success?: unknown }).success === true &&
-        typeof (payload as { data?: { url?: unknown } }).data?.url === "string"
-          ? (payload as { data: { url: string } }).data.url
-          : null
-
-      if (!url) {
-        const message =
-          payload &&
-          typeof payload === "object" &&
-          typeof (payload as { message?: unknown }).message === "string"
-            ? (payload as { message: string }).message
-            : "We couldn't upload that picture. Try a smaller JPG or PNG."
-        setFeedback({ tone: "error", message })
-        return
-      }
-
-      setField("image", url)
-      setEditing(true)
-      setFeedback({
-        tone: "success",
-        message: "Picture uploaded. Save changes to apply it to your profile.",
-      })
-    } catch {
-      setFeedback({
-        tone: "error",
-        message: "We couldn't reach the server. Check your connection and try again.",
-      })
-    } finally {
-      setUploading(false)
-    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -210,46 +195,26 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
       bio: draft.bio.trim(),
       language: draft.language,
       currency: draft.currency,
-      image: draft.image,
     }
 
     setSaving(true)
     setFeedback(null)
     try {
-      const res = await fetch("/api/seller/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      let response: unknown = null
-      try {
-        response = await res.json()
-      } catch {
-        response = null
-      }
+      const { status, body: response } = await updateSellerProfile(payload)
       const succeeded =
-        res.ok &&
-        response !== null &&
-        typeof response === "object" &&
-        (response as { success?: unknown }).success === true
+        status >= 200 &&
+        status < 300 &&
+        response.success === true
 
       if (!succeeded) {
-        const message =
-          response !== null &&
-          typeof response === "object" &&
-          typeof (response as { message?: unknown }).message === "string"
-            ? (response as { message: string }).message
-            : "We couldn't save your profile. Please try again."
+        const message = !response.success
+          ? response.message
+          : "We couldn't save your profile. Please try again."
         setFeedback({ tone: "error", message })
         return
       }
 
-      const updated =
-        response !== null &&
-        typeof response === "object" &&
-        typeof (response as { data?: { profile?: unknown } }).data?.profile === "object"
-          ? ((response as { data: { profile: SellerProfile } }).data.profile)
-          : null
+      const updated = response.data?.profile ?? null
 
       if (updated) setDraft(draftFromProfile(updated))
       setEditing(false)
@@ -265,19 +230,18 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
     }
   }
 
-  const avatarSrc = draft.image || profile.avatar || "/avatar-demo.svg"
   const isActive = profile.accountStatus !== "banned"
   const isApprovedSeller = profile.sellerStatus === "approved"
-  const canSave = editing && dirty && !saving && !uploading
+  const canSave = editing && dirty && !saving
 
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px] sm:leading-tight">
-          Your Profile
+          Profile Settings
         </h1>
         <p className="mt-1.5 text-sm leading-6 text-charcoal/60">
-          Manage your personal details, account preferences, and password security.
+          Manage your personal details, profile picture, and seller preferences.
         </p>
       </header>
 
@@ -345,67 +309,19 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
             )}
           </div>
 
-          {/* Avatar */}
-          <div className="mt-6 flex items-center gap-4">
-            <div className="relative size-16 shrink-0 overflow-hidden rounded-full border border-burgundy/10 bg-warm-ivory">
-              <Image
-                src={avatarSrc}
-                alt={`${profile.name}'s profile picture`}
-                fill
-                sizes="64px"
-                unoptimized
-                className="object-cover"
-              />
-              {uploading && (
-                <span className="absolute inset-0 flex items-center justify-center bg-charcoal/35">
-                  <LoaderCircle className="size-5 animate-spin text-white" aria-hidden="true" />
-                </span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-charcoal">Profile Picture</p>
-              <p className="mt-0.5 text-xs text-charcoal/50">
-                JPG or PNG, square crop recommended
-              </p>
-              {editing && (
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    aria-label="Upload profile picture"
-                    onChange={handleAvatarChange}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg border border-burgundy/15 bg-white px-3 text-[11px] font-semibold text-burgundy transition-colors duration-150 hover:bg-warm-ivory disabled:opacity-50",
-                      focusRing,
-                    )}
-                  >
-                    <Camera className="size-3.5" aria-hidden="true" />
-                    Change picture
-                  </button>
-                  {draft.image && (
-                    <button
-                      type="button"
-                      disabled={uploading}
-                      onClick={() => setField("image", "")}
-                      className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold text-charcoal/55 transition-colors duration-150 hover:bg-warm-ivory hover:text-burgundy disabled:opacity-50",
-                        focusRing,
-                      )}
-                    >
-                      <Trash className="size-3.5" aria-hidden="true" />
-                      Remove
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+          {/* Shared avatar uploader: explicit Save persists via PATCH /api/seller/profile. */}
+          <div className="mt-6">
+            <AvatarUploader
+              name={profile.name}
+              image={profile.avatar}
+              persistImage={persistSellerAvatar}
+              disabled={saving}
+              onDirtyChange={setAvatarDirty}
+              onSaved={async () => {
+                await refreshProfile()
+                router.refresh()
+              }}
+            />
           </div>
 
           {/* Editable fields */}

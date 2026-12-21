@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -14,16 +13,16 @@ import {
   PlusCircle,
   Settings,
   ShoppingBag,
-  UserRound,
   X,
   type LucideIcon,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { UserAvatar } from "@/components/user-avatar"
 import type { SellerProfile } from "@/lib/api/seller"
 import { cn } from "@/lib/utils"
 
-interface SellerNavItem {
+export interface SellerNavItem {
   label: string
   href: string
   icon: LucideIcon
@@ -31,13 +30,12 @@ interface SellerNavItem {
   ready: boolean
 }
 
-const SELLER_NAV_ITEMS: SellerNavItem[] = [
+export const SELLER_NAV_ITEMS: SellerNavItem[] = [
   { label: "Overview", href: "/dashboard/seller", icon: LayoutDashboard, ready: true },
   { label: "My Listings", href: "/dashboard/seller/listings", icon: Package, ready: true },
   { label: "Create Listing", href: "/listing/create", icon: PlusCircle, ready: true },
   { label: "Orders", href: "/dashboard/seller/orders", icon: ShoppingBag, ready: true },
-  { label: "Profile", href: "/dashboard/seller/profile", icon: UserRound, ready: true },
-  { label: "Settings", href: "/dashboard/seller/settings", icon: Settings, ready: false },
+  { label: "Settings", href: "/dashboard/seller/settings", icon: Settings, ready: true },
 ]
 
 const focusRing =
@@ -162,13 +160,12 @@ function SidebarContent({
 
       <div className="border-t border-burgundy/10 p-4">
         <div className="flex items-center gap-3">
-          <Image
-            src={profile.avatar}
-            alt=""
-            width={40}
-            height={40}
-            unoptimized
-            className="size-10 shrink-0 rounded-full bg-warm-ivory object-cover"
+          <UserAvatar
+            image={profile.avatar}
+            name={profile.name}
+            sizes="40px"
+            className="size-10 bg-warm-ivory"
+            fallbackClassName="bg-warm-ivory text-sm"
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-charcoal">{profile.name}</p>

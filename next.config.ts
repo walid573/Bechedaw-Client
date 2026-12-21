@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/seller/profile",
+        destination: "/dashboard/seller/settings",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

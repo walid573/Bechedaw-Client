@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import {
   AlertCircle,
   Ban,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "@/components/ui/toast"
 import { useAuth } from "@/components/auth-provider"
+import { UserAvatar } from "@/components/user-avatar"
 import {
   fetchAdminUserDetail,
   fetchAdminUsers,
@@ -45,13 +45,6 @@ function formatDate(iso: string): string {
     day: "2-digit",
     year: "numeric",
   })
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "U"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 function roleLabel(role: AdminUserRole): string {
@@ -481,29 +474,18 @@ export function AdminUsersManager() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F5EAE5] text-sm">
-                  {users.map((item) => {
-                    const hasAvatar =
-                      item.image &&
-                      item.image !== "/avatar-demo.svg" &&
-                      item.image.trim() !== ""
-                    return (
+                  {users.map((item) => (
                       <tr key={item.id} className="transition-colors hover:bg-warm-ivory/35">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            {hasAvatar ? (
-                              <Image
-                                src={item.image!}
-                                alt={item.name}
-                                width={34}
-                                height={34}
-                                unoptimized
-                                className="size-[34px] shrink-0 rounded-full border border-[#EFE2DC] object-cover"
-                              />
-                            ) : (
-                              <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-warm-ivory text-xs font-bold text-burgundy">
-                                {getInitials(item.name)}
-                              </span>
-                            )}
+                            <UserAvatar
+                              image={item.image}
+                              name={item.name}
+                              alt={item.name}
+                              sizes="34px"
+                              className="size-[34px] border border-[#EFE2DC]"
+                              fallbackClassName="bg-warm-ivory text-xs font-bold"
+                            />
                             <span className="font-semibold text-charcoal">{item.name}</span>
                           </div>
                         </td>
@@ -530,8 +512,7 @@ export function AdminUsersManager() {
                           </button>
                         </td>
                       </tr>
-                    )
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -542,9 +523,14 @@ export function AdminUsersManager() {
                 <div key={item.id} className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warm-ivory text-xs font-bold text-burgundy">
-                        {getInitials(item.name)}
-                      </span>
+                      <UserAvatar
+                        image={item.image}
+                        name={item.name}
+                        alt={item.name}
+                        sizes="36px"
+                        className="size-9"
+                        fallbackClassName="bg-warm-ivory text-xs font-bold"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-charcoal">
                           {item.name}
@@ -629,9 +615,14 @@ export function AdminUsersManager() {
           <div className="w-full max-w-lg rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-warm-ivory text-sm font-bold text-burgundy">
-                  {getInitials(selectedUser.name)}
-                </span>
+                <UserAvatar
+                  image={selectedUser.image}
+                  name={selectedUser.name}
+                  alt={selectedUser.name}
+                  sizes="44px"
+                  className="size-11"
+                  fallbackClassName="bg-warm-ivory text-sm font-bold"
+                />
                 <div>
                   <h2
                     id="user-detail-title"

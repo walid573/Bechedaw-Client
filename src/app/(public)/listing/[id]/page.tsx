@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { getListings, getPresetListings, formatPrice } from "@/lib/data/listings"
 import { getPublicListingById } from "@/lib/data/public-listing"
+import { getPublicSellerProfileServer } from "@/lib/data/public-seller"
 import { ListingDetailsClient } from "@/components/listing-details-client"
 import { ListingCard } from "@/components/listing-card"
 import type { Listing } from "@/lib/types"
@@ -45,6 +46,18 @@ export default async function ListingPage({ params }: PageProps) {
     notFound()
   }
 
+  // Load the real public seller profile for the Listed By card. If the seller
+  // profile is unavailable, the card falls back to the listing's own seller
+  // name/avatar and omits optional fields (never mock seller data).
+  const sellerResult = listing.sellerId
+    ? await getPublicSellerProfileServer(listing.sellerId, {
+        page: 1,
+        limit: 1,
+        sort: "newest",
+      })
+    : null
+  const seller = sellerResult?.data?.seller ?? null
+
   const listings = await getListings()
   const relatedListings = listings
     .filter((item) => item.id !== listing.id && item.title !== listing.title)
@@ -71,7 +84,7 @@ export default async function ListingPage({ params }: PageProps) {
           </span>
         </nav>
 
-        <ListingDetailsClient key={listing.id} listing={listing} />
+        <ListingDetailsClient key={listing.id} listing={listing} seller={seller} />
 
         {/* You may also like */}
         <section className="mt-16">

@@ -5,11 +5,11 @@ import { SellerShell } from "@/components/dashboard/seller-shell"
 import { getSellerProfile } from "@/lib/data/seller-profile"
 
 export const metadata: Metadata = {
-  title: "Your Profile - Seller Hub - Bechedaw",
+  title: "Profile Settings - Seller Hub - Bechedaw",
   description: "Manage your personal details, account preferences and seller profile on Bechedaw.",
 }
 
-export default async function SellerProfilePage() {
+export default async function SellerSettingsPage() {
   const response = await getSellerProfile()
 
   if (!response.success) {

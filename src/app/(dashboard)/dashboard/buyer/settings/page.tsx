@@ -3,9 +3,11 @@
 import * as React from "react"
 import { AlertCircle, Check, Loader2, RefreshCw } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { AvatarUploader } from "@/components/dashboard/avatar-uploader"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
 import { DashboardFormSkeleton } from "@/components/dashboard/dashboard-layout"
 import { toast } from "@/components/ui/toast"
+import { persistBuyerAvatar } from "@/lib/avatar"
 import {
   getBuyerProfile,
   updateBuyerProfile,
@@ -135,7 +137,20 @@ export default function BuyerSettingsPage() {
           onSubmit={(e) => void handleSave(e)}
           className="mt-6 max-w-2xl rounded-2xl border border-charcoal/10 bg-white p-6 shadow-xs sm:p-8"
         >
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="border-b border-charcoal/10 pb-6">
+            <AvatarUploader
+              name={name || profile?.name || "Buyer"}
+              image={profile?.image ?? null}
+              persistImage={persistBuyerAvatar}
+              disabled={saving}
+              onSaved={async (image) => {
+                setProfile((current) => (current ? { ...current, image } : current))
+                await refreshProfile()
+              }}
+            />
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label
                 htmlFor="buyer-email"

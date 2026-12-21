@@ -75,6 +75,33 @@ export interface AvatarUploadData {
 
 export type AvatarUploadResponse = ApiResponse<AvatarUploadData>
 
+/**
+ * Calls the existing Next.js seller profile proxy (`PATCH /api/seller/profile`)
+ * which forwards to `PATCH /api/v1/sellers/me/profile`. Returns raw status and
+ * parsed envelope so callers can distinguish validation/auth/provider errors.
+ */
+export async function updateSellerProfile(
+  payload: SellerProfileUpdate,
+): Promise<{ status: number; body: SellerProfileResponse }> {
+  const res = await fetch("/api/seller/profile", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  })
+  const body = (await res.json().catch(() => null)) as SellerProfileResponse | null
+  return {
+    status: res.status,
+    body:
+      body ??
+      ({
+        success: false,
+        message: "Failed to update profile.",
+        error: { code: "UNKNOWN_ERROR" },
+      } as SellerProfileResponse),
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* KPIs                                                                        */
 /* -------------------------------------------------------------------------- */

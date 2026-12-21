@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -13,6 +12,7 @@ import {
   ShoppingBag,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { UserAvatar } from "@/components/user-avatar"
 import { getAccountLinks, roleLabel, type AccountIcon } from "@/lib/navigation"
 import type { AppUser } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -144,13 +144,12 @@ export function AccountMenu({ user }: { user: AppUser }) {
         onKeyDown={handleTriggerKeyDown}
         className="inline-flex h-11 items-center gap-1.5 rounded-full border border-charcoal/10 bg-white pl-1.5 pr-2.5 text-charcoal transition-[border-color,background-color,scale,transform] duration-100 ease-out hover:border-burgundy/30 hover:bg-warm-ivory/60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
       >
-        <Image
-          src={user.image}
-          alt=""
-          width={32}
-          height={32}
-          unoptimized
-          className="size-8 rounded-full object-cover"
+        <UserAvatar
+          image={user.image}
+          name={user.name}
+          sizes="32px"
+          className="size-8"
+          fallbackClassName="bg-peach/25 text-xs"
         />
         <span className="hidden max-w-24 truncate text-sm font-semibold xl:inline">
           {firstName}
@@ -179,13 +178,12 @@ export function AccountMenu({ user }: { user: AppUser }) {
         )}
       >
         <div className="mb-1 flex items-center gap-3 rounded-xl bg-warm-ivory/70 p-2.5">
-          <Image
-            src={user.image}
-            alt=""
-            width={40}
-            height={40}
-            unoptimized
-            className="size-10 shrink-0 rounded-full object-cover"
+          <UserAvatar
+            image={user.image}
+            name={user.name}
+            sizes="40px"
+            className="size-10"
+            fallbackClassName="bg-peach/25 text-sm"
           />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-charcoal">{user.name}</p>

@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { Inter, Plus_Jakarta_Sans } from "next/font/google"
 import { usePathname, useRouter } from "next/navigation"
@@ -20,6 +19,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { UserAvatar } from "@/components/user-avatar"
 import { cn } from "@/lib/utils"
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -59,13 +59,6 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "AD"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-}
-
 function AdminSidebarContent({
   pathname,
   onNavigate,
@@ -88,9 +81,6 @@ function AdminSidebarContent({
 
   const displayName = user?.name ?? "Bechedaw Admin"
   const displayEmail = user?.email ?? "admin@bechedaw.com"
-  const initials = getInitials(displayName)
-  const hasAvatar =
-    user?.image && user.image !== "/avatar-demo.svg" && user.image.trim() !== ""
 
   return (
     <div className="flex h-full flex-col justify-between bg-white">
@@ -181,20 +171,14 @@ function AdminSidebarContent({
       {/* Admin Footer */}
       <div className="border-t border-charcoal/10 px-4 py-4">
         <div className="flex items-center gap-3">
-          {hasAvatar ? (
-            <Image
-              src={user!.image}
-              alt={displayName}
-              width={36}
-              height={36}
-              unoptimized
-              className="size-9 shrink-0 rounded-full border border-charcoal/10 object-cover"
-            />
-          ) : (
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warm-ivory text-xs font-bold text-burgundy">
-              {initials}
-            </span>
-          )}
+          <UserAvatar
+            image={user?.image}
+            name={displayName}
+            alt={displayName}
+            sizes="36px"
+            className="size-9 border border-charcoal/10"
+            fallbackClassName="bg-warm-ivory text-xs font-bold"
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold text-charcoal">
               {displayName}

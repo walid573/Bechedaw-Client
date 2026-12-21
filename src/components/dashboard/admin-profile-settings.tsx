@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import {
   AlertCircle,
@@ -10,7 +9,6 @@ import {
   CircleX,
   Globe,
   LoaderCircle,
-  Lock,
   Mail,
   Pencil,
   RefreshCw,
@@ -20,11 +18,14 @@ import {
   Wallet,
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { AvatarUploader } from "@/components/dashboard/avatar-uploader"
+import { UserAvatar } from "@/components/user-avatar"
 import {
   getBuyerProfile as getAdminProfile,
   updateBuyerProfile as updateAdminProfile,
   type BuyerMarketplaceProfile as AdminMarketplaceProfile,
 } from "@/lib/api/buyer"
+import { persistAdminAvatar } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
 import { DashboardFormSkeleton } from "@/components/dashboard/dashboard-layout"
 
@@ -131,6 +132,7 @@ export function AdminProfileSettings() {
   const [savedPrefs, setSavedPrefs] = React.useState<PreferencesDraft>(defaultPreferences)
 
   const [editing, setEditing] = React.useState(false)
+  const [avatarDirty, setAvatarDirty] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
   const [savingProfile, setSavingProfile] = React.useState(false)
   const [savingPrefs, setSavingPrefs] = React.useState(false)
@@ -150,7 +152,7 @@ export function AdminProfileSettings() {
   )
   const prefsDirty =
     prefs.language !== savedPrefs.language || prefs.currency !== savedPrefs.currency
-  const hasUnsavedChanges = profileDirty || prefsDirty
+  const hasUnsavedChanges = profileDirty || prefsDirty || avatarDirty
 
   // Warn before leaving the page while edits/preferences are unsaved.
   React.useEffect(() => {
@@ -351,7 +353,6 @@ export function AdminProfileSettings() {
     }
   }
 
-  const avatarSrc = profile?.image || "/avatar-demo.svg"
   const canSaveProfile = editing && profileDirty && !savingProfile && !savingPrefs
 
   return (
@@ -425,16 +426,14 @@ export function AdminProfileSettings() {
             className={cn(cardClass, "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between")}
           >
             <div className="flex min-w-0 items-center gap-4">
-              <div className="relative size-20 shrink-0 overflow-hidden rounded-full border border-burgundy/10 bg-warm-ivory">
-                <Image
-                  src={avatarSrc}
-                  alt={`${profile?.name ?? "Admin"}'s profile picture`}
-                  fill
-                  sizes="80px"
-                  unoptimized
-                  className="object-cover"
-                />
-              </div>
+              <UserAvatar
+                image={profile?.image}
+                name={profile?.name ?? "Admin"}
+                alt={`${profile?.name ?? "Admin"}'s profile picture`}
+                sizes="80px"
+                className="size-20 border border-burgundy/10 bg-warm-ivory"
+                fallbackClassName="bg-warm-ivory text-2xl"
+              />
               <div className="min-w-0">
                 <h2
                   className="truncate text-lg font-bold tracking-tight text-charcoal"
@@ -514,25 +513,19 @@ export function AdminProfileSettings() {
                 )}
               </div>
 
-              {/* Avatar — display only; avatar updates are not supported here. */}
-              <div className="mt-6 flex items-center gap-4">
-                <div className="relative size-16 shrink-0 overflow-hidden rounded-full border border-burgundy/10 bg-warm-ivory">
-                  <Image
-                    src={avatarSrc}
-                    alt="Profile picture"
-                    fill
-                    sizes="64px"
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-charcoal">Profile Picture</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-[#8B8585]">
-                    <Lock className="size-3 shrink-0" aria-hidden="true" />
-                    Managed by your authentication account and not editable here.
-                  </p>
-                </div>
+              {/* Shared avatar uploader: preview locally, explicit Save persists via PATCH /api/me. */}
+              <div className="mt-6">
+                <AvatarUploader
+                  name={profile?.name ?? "Admin"}
+                  image={profile?.image ?? null}
+                  persistImage={persistAdminAvatar}
+                  disabled={savingProfile || savingPrefs}
+                  onDirtyChange={setAvatarDirty}
+                  onSaved={async (image) => {
+                    setProfile((current) => (current ? { ...current, image } : current))
+                    await refreshProfile()
+                  }}
+                />
               </div>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">

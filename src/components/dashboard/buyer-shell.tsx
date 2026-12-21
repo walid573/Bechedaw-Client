@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -19,6 +18,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { UserAvatar } from "@/components/user-avatar"
 import { cn } from "@/lib/utils"
 
 interface BuyerNavItem {
@@ -49,13 +49,6 @@ const BUYER_NAV_ITEMS: BuyerNavItem[] = [
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "BU"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-}
-
 function BuyerSidebarContent({
   pathname,
   onNavigate,
@@ -79,9 +72,6 @@ function BuyerSidebarContent({
   }
 
   const displayName = user?.name ?? "Buyer"
-  const initials = getInitials(displayName)
-  const hasAvatar =
-    user?.image && user.image !== "/avatar-demo.svg" && user.image.trim() !== ""
 
   return (
     <div className="flex h-full flex-col justify-between bg-white">
@@ -171,20 +161,14 @@ function BuyerSidebarContent({
       {/* User footer matching Stitch Buyer Hub */}
       <div className="border-t border-charcoal/10 px-4 py-4">
         <div className="flex items-center gap-3">
-          {hasAvatar ? (
-            <Image
-              src={user!.image}
-              alt={displayName}
-              width={36}
-              height={36}
-              unoptimized
-              className="size-9 shrink-0 rounded-full border border-charcoal/10 object-cover"
-            />
-          ) : (
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-peach/25 text-xs font-bold text-burgundy">
-              {initials}
-            </span>
-          )}
+          <UserAvatar
+            image={user?.image}
+            name={displayName}
+            alt={displayName}
+            sizes="36px"
+            className="size-9 border border-charcoal/10"
+            fallbackClassName="bg-peach/25 text-xs font-bold"
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-charcoal">
               {displayName}

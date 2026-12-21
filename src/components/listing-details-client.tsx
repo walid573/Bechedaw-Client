@@ -2,23 +2,40 @@
 
 import * as React from "react"
 import Image from "next/image"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { UserAvatar } from "@/components/user-avatar"
 import { toast } from "@/components/ui/toast"
 import { createOrder } from "@/lib/api/orders"
 import { addBuyerWishlist, removeBuyerWishlist } from "@/lib/api/buyer"
+import type { PublicSeller } from "@/lib/api/public-seller"
 import type { Listing } from "@/lib/types"
 import { formatPrice } from "@/lib/data/listings"
 import { cn, isSafeImageUrl } from "@/lib/utils"
 
 const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+
+const memberSinceFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
+function formatMemberSince(iso?: string | null): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? null : memberSinceFormatter.format(date)
+}
 
 interface ListingDetailsClientProps {
   listing: Listing
+  seller: PublicSeller | null
 }
 
-export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
+export function ListingDetailsClient({ listing, seller }: ListingDetailsClientProps) {
   const router = useRouter()
   const { user, hydrated } = useAuth()
   const [isSaved, setIsSaved] = React.useState(false)
@@ -67,8 +84,20 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
     }
   }
 
-  const sellerName = listing.sellerName ?? "Rahim Ahmed"
-  const sellerAvatar = listing.sellerImage ?? "/hero-lifestyle.jpg"
+  const sellerName = seller?.name ?? listing.sellerName ?? null
+  const sellerAvatar = seller?.avatar ?? listing.sellerImage
+  const sellerProfileId = seller?.id ?? listing.sellerId ?? null
+  const sellerProfileHref =
+    sellerProfileId && OBJECT_ID_PATTERN.test(sellerProfileId)
+      ? `/seller/${sellerProfileId}`
+      : null
+  const sellerCity = seller?.city?.trim() || null
+  const sellerMemberSince = formatMemberSince(seller?.memberSince)
+  const sellerMetaParts = [
+    seller?.sellerStatus === "approved" ? "Approved Seller" : null,
+    sellerCity,
+    sellerMemberSince ? `Member since ${sellerMemberSince}` : null,
+  ].filter((part): part is string => Boolean(part))
 
   const isDatabaseListing = /^[a-f\d]{24}$/i.test(listing.id)
 
@@ -326,24 +355,37 @@ export function ListingDetailsClient({ listing }: ListingDetailsClientProps) {
             Listed By
           </span>
           <div className="flex items-center gap-4 mb-4">
-            <div className="relative size-12 rounded-full overflow-hidden bg-burgundy/10 shrink-0">
-              <Image
-                src={sellerAvatar}
-                alt={sellerName}
-                fill
-                sizes="48px"
-                unoptimized={sellerAvatar.startsWith("http")}
-                className="object-cover"
-              />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-charcoal">{sellerName}</h3>
-              <p className="text-xs text-charcoal/55">Individual Seller &middot; {listing.location} &middot; Member since 2025</p>
+            <UserAvatar
+              image={sellerAvatar}
+              name={sellerName ?? "Seller"}
+              alt={sellerName ?? "Seller avatar"}
+              sizes="48px"
+              className="size-12 bg-burgundy/10"
+              fallbackClassName="bg-burgundy/10 text-base"
+            />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-charcoal truncate">
+                {sellerName ?? "Seller information unavailable"}
+              </h3>
+              <p className="text-xs text-charcoal/55">
+                {sellerMetaParts.length > 0
+                  ? sellerMetaParts.join(" · ")
+                  : "Seller details unavailable"}
+              </p>
             </div>
           </div>
-          <button type="button" className="text-xs font-semibold text-burgundy hover:underline">
-            View Seller Profile →
-          </button>
+          {sellerProfileHref ? (
+            <Link
+              href={sellerProfileHref}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 rounded-sm"
+            >
+              View Seller Profile →
+            </Link>
+          ) : (
+            <span className="text-xs font-medium text-charcoal/45">
+              Seller profile unavailable
+            </span>
+          )}
         </div>
 
         {/* Quick Reminder Box */}

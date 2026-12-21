@@ -1,12 +1,12 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { LogOut, Menu, Search, X } from "lucide-react"
 import { AccountMenu, accountIcons } from "@/components/nav-account-menu"
 import { useAuth } from "@/components/auth-provider"
+import { UserAvatar } from "@/components/user-avatar"
 import { getAccountLinks, navLinks, roleLabel } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
@@ -257,13 +257,12 @@ export function Navbar() {
               ) : user ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-3 rounded-2xl bg-warm-ivory/70 p-3">
-                    <Image
-                      src={user.image}
-                      alt=""
-                      width={44}
-                      height={44}
-                      unoptimized
-                      className="size-11 shrink-0 rounded-full object-cover"
+                    <UserAvatar
+                      image={user.image}
+                      name={user.name}
+                      sizes="44px"
+                      className="size-11"
+                      fallbackClassName="bg-peach/25 text-sm"
                     />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-charcoal">{user.name}</p>
