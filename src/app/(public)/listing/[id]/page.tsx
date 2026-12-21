@@ -1,9 +1,10 @@
 import Link from "next/link"
-import { getListings, getPresetListings, formatPrice } from "@/lib/data/listings"
+import { getListings, formatPrice } from "@/lib/data/listings"
 import { getPublicListingById } from "@/lib/data/public-listing"
 import { getPublicSellerProfileServer } from "@/lib/data/public-seller"
 import { ListingDetailsClient } from "@/components/listing-details-client"
 import { ListingCard } from "@/components/listing-card"
+import { ListingReviews } from "@/components/listing-reviews"
 import type { Listing } from "@/lib/types"
 import { notFound } from "next/navigation"
 
@@ -19,13 +20,11 @@ export async function generateStaticParams() {
 }
 
 /**
- * Resolves the bundled demo catalogue first, then live DB listings from the
- * Express API so seller-created listings open via `/listing/{id}`.
+ * Resolves live DB listings from the Express API so seller-created listings
+ * open via `/listing/{id}`. Unknown ids fall through to notFound().
  */
 async function findListing(id: string): Promise<Listing | null> {
-  const live = await getPublicListingById(id)
-  if (live) return live
-  return getPresetListings().find((listing) => listing.id === id) ?? null
+  return getPublicListingById(id)
 }
 
 export async function generateMetadata({ params }: PageProps) {
@@ -85,6 +84,9 @@ export default async function ListingPage({ params }: PageProps) {
         </nav>
 
         <ListingDetailsClient key={listing.id} listing={listing} seller={seller} />
+
+        {/* Reviews (delivered-order buyers only; hidden when none) */}
+        <ListingReviews listingId={listing.id} />
 
         {/* You may also like */}
         <section className="mt-16">

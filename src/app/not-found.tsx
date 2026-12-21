@@ -24,7 +24,7 @@ export default function NotFound() {
 
         <p
           aria-hidden="true"
-          className="mt-6 bg-gradient-to-b from-burgundy to-peach bg-clip-text text-7xl font-extrabold tracking-tight text-transparent sm:text-8xl"
+          className="mt-6 bg-linear-to-b from-burgundy to-peach bg-clip-text text-7xl font-extrabold tracking-tight text-transparent sm:text-8xl"
         >
           404
         </p>

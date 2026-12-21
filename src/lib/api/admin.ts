@@ -72,6 +72,17 @@ export interface AdminPaymentItem {
   buyer: { id: string; name: string; email: string } | null
 }
 
+export interface AdminPaymentsTotals {
+  /** Sum of every matching payment's amount ("processed volume"). */
+  all: number
+  /** Sum of `paid` payments ("settled"). */
+  paid: number
+  /** Sum of `pending` payments ("awaiting confirmation"). */
+  pending: number
+  /** Sum of `failed` payments ("declined"). */
+  failed: number
+}
+
 export interface AdminPaymentsCounts {
   total: number
   pending: number
@@ -80,6 +91,7 @@ export interface AdminPaymentsCounts {
   expired: number
   refunded: number
   requiresManualReview: number
+  totals: AdminPaymentsTotals
 }
 
 export interface AdminPaymentsResponse {
@@ -886,6 +898,7 @@ export async function fetchAdminPayments(params: {
         expired: 0,
         refunded: 0,
         requiresManualReview: 0,
+        totals: { all: 0, paid: 0, pending: 0, failed: 0 },
       },
     },
   }

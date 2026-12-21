@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Mail, MapPin, Phone } from "lucide-react"
+import { Mail, MapPin } from "lucide-react"
 
 const iconProps = {
   width: 14,
@@ -56,10 +56,8 @@ const socials = [
   },
 ]
 
-// Replace with your real contact details
 const contacts = [
   { icon: Mail, text: "support@bechedaw.com", href: "mailto:support@bechedaw.com" },
-  { icon: Phone, text: "+880 1XXX-XXXXXX" },
   { icon: MapPin, text: "Chattogram, Bangladesh" },
 ]
 

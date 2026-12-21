@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bechedaw Client
 
-## Getting Started
+The Next.js (App Router) frontend for **Bechedaw.com** — a community buy & sell
+marketplace for pre-owned goods. Pairs with the Express + MongoDB backend in
+`bechedaw-server` (see that repo's README for the API).
 
-First, run the development server:
+## Tech stack
+
+- **Next.js 16** (App Router, Turbopack) + **React 19** + **TypeScript (strict)**
+- **Tailwind CSS v4** with shadcn/ui-style components (`src/components/ui`)
+- **BetterAuth** for email/password authentication (session handled on this
+  origin; the Express backend receives a short-lived JWT via server proxies)
+- **Bun** as the package manager, test runner (`bun test`) and script runner
+- **Recharts** for dashboard charts
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+
+# 1. Configure environment (public vars only — no secrets live here)
+cp .env.example .env
+
+# 2. Start the backend first (separate repo, port 5000), then:
+bun run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Demo accounts are seeded by the backend's `bun run seed:marketplace`
+(`admin@bechedaw.com`, `seller@bechedaw.com`, `buyer@bechedaw.com`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_AUTH_URL` | This app's base URL (BetterAuth client + trusted origin) |
+| `NEXT_PUBLIC_API_URL` | Express backend base URL (`/api/v1/*` proxies target it) |
+| `IMGBB_API_KEY` | Public image-upload key used by the listing image uploader |
 
-## Learn More
+All three are public by design: no private secrets are needed client-side —
+every privileged call is proxied through Next.js server routes
+(`src/app/api/**`), which attach the backend JWT derived from the BetterAuth
+session.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Start the dev server (Turbopack) |
+| `bun run build` | Production build |
+| `bun run start` | Serve the production build |
+| `bun run lint` | ESLint |
+| `bunx tsc --noEmit` | Typecheck |
+| `bun test --isolate` | Unit/component tests (Bun test runner, jsdom-based) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project structure
 
-## Deploy on Vercel
+```
+src/
+├── app/
+│   ├── (public)/            # Landing, browse, listing detail, checkout, auth…
+│   ├── (dashboard)/         # Role-aware dashboards (buyer / seller / admin)
+│   ├── api/                 # Server routes proxying the Express API
+│   ├── unauthorized/        # 403 fallback page
+│   └── not-found.tsx        # Global 404
+├── components/              # UI + dashboard feature components
+├── lib/
+│   ├── api/                 # Typed API clients (per domain) + server fetch helper
+│   └── data/                # Server-side data loaders for public pages
+└── types/                   # Shared domain types
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Testing
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Tests live at the repo root as `test-*.test.ts` files and run with Bun's
+built-in runner (`--isolate` gives each file a fresh module registry).
+Component tests use jsdom; API-layer tests stub `globalThis.fetch`.
+
+## Documentation
+
+Product and architecture documentation lives in `../project-docs`:
+see `08-UI-UX-PLAN.md` for the page map and `04-API-DOCUMENTATION.md` for the
+endpoint reference.

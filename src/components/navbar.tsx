@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { LogOut, Menu, Search, X } from "lucide-react"
 import { AccountMenu, accountIcons } from "@/components/nav-account-menu"
+import { NotificationBell } from "@/components/notification-bell"
 import { useAuth } from "@/components/auth-provider"
 import { UserAvatar } from "@/components/user-avatar"
 import { getAccountLinks, navLinks, roleLabel } from "@/lib/navigation"
@@ -60,8 +61,8 @@ export function Navbar() {
 
   async function handleMobileLogout() {
     setMobileOpen(false)
-    await logout()
-    router.replace("/")
+    const result = await logout()
+    if (result?.ok !== false) router.replace("/")
   }
 
   return (
@@ -135,7 +136,10 @@ export function Navbar() {
               {!hydrated ? (
                 <div className="h-11 w-[142px]" aria-hidden="true" />
               ) : user ? (
-                <AccountMenu user={user} />
+                <div className="flex items-center gap-2">
+                  <AccountMenu user={user} />
+                  <NotificationBell />
+                </div>
               ) : (
                 <div className="flex items-center gap-1.5">
                   <Link

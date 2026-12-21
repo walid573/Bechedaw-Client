@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it, expect } from "bun:test"
 import * as React from "react"
 import { JSDOM } from "jsdom"
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import type { Root } from "react-dom/client"
 
 /**
  * Admin Categories manager.
@@ -48,6 +48,12 @@ function setupJsdom(): void {
   ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
     true
 }
+
+// react-dom computes DOM feature detection once at import time. Load it only
+// after this file's jsdom globals exist so this file cannot disable input
+// events for later jsdom tests in the shared bun process.
+setupJsdom()
+const { createRoot } = await import("react-dom/client")
 
 const realFetch = globalThis.fetch
 

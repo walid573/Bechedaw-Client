@@ -19,223 +19,26 @@ import {
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  fetchAdminPayments,
+  type AdminPaymentItem,
+  type AdminPaymentStatus,
+  type AdminPaymentProvider,
+  type AdminOrderStatus,
+  type AdminPaymentsResponse,
+} from "@/lib/api/admin"
 
 import {
   DASHBOARD_DATA_MIN_HEIGHT,
   dashboardPaginationClass,
 } from "@/components/dashboard/dashboard-layout"
 
-type PaymentStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
-type PaymentProvider = "stripe"
-type OrderStatus = "pending" | "paid" | "delivered" | "failed" | "cancelled"
+type PaymentStatus = AdminPaymentStatus
+type PaymentProvider = AdminPaymentProvider
+type OrderStatus = AdminOrderStatus
 
-interface SamplePayment {
-  id: string
-  paymentId: string
-  orderNumber: string
-  orderStatus: OrderStatus
-  buyer: { name: string; email: string }
-  amount: number
-  currency: "BDT"
-  provider: PaymentProvider
-  status: PaymentStatus
-  transactionId: string | null
-  createdAt: string
-  paidAt: string | null
-  failureReason: string | null
-  requiresManualReview: boolean
-  manualReviewReason: string | null
-  listing: { title: string; price: number; image: string | null }
-}
-
-// Illustrative sample values only. Statuses and provider match the backend
-// enums (PAYMENT_STATUSES, provider "stripe") — no invented payment states.
-const SAMPLE_PAYMENTS: SamplePayment[] = [
-  {
-    id: "pay-1",
-    paymentId: "PAY-9051042",
-    orderNumber: "ORD-8421",
-    orderStatus: "pending",
-    buyer: { name: "Tasnim Rahman", email: "tasnim.rahman@gmail.com" },
-    amount: 45000,
-    currency: "BDT",
-    provider: "stripe",
-    status: "pending",
-    transactionId: "cs_test_a1B2c3D4e5F6",
-    createdAt: "2026-12-18T14:20:00.000Z",
-    paidAt: null,
-    failureReason: null,
-    requiresManualReview: true,
-    manualReviewReason: "Checkout session expired before confirmation; verifying gateway events.",
-    listing: {
-      title: "Apple iPhone 13 — 128GB",
-      price: 45000,
-      image:
-        "https://images.unsplash.com/photo-1632661674596-df8be070a5c5?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-2",
-    paymentId: "PAY-9048817",
-    orderNumber: "ORD-8416",
-    orderStatus: "paid",
-    buyer: { name: "Nadia Islam", email: "nadia.islam@outlook.com" },
-    amount: 18500,
-    currency: "BDT",
-    provider: "stripe",
-    status: "paid",
-    transactionId: "pi_3Qx8Ab2eZvKYlo2C1",
-    createdAt: "2026-12-16T11:05:00.000Z",
-    paidAt: "2026-12-16T11:08:00.000Z",
-    failureReason: null,
-    requiresManualReview: false,
-    manualReviewReason: null,
-    listing: {
-      title: "Sony WH-1000XM4 Headphones",
-      price: 18500,
-      image:
-        "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-3",
-    paymentId: "PAY-9045109",
-    orderNumber: "ORD-8409",
-    orderStatus: "paid",
-    buyer: { name: "Farhan Kabir", email: "farhan.kabir@gmail.com" },
-    amount: 6200,
-    currency: "BDT",
-    provider: "stripe",
-    status: "paid",
-    transactionId: "pi_3Qx4Cd9fGhIJkl4M2",
-    createdAt: "2026-12-14T16:45:00.000Z",
-    paidAt: "2026-12-14T16:49:00.000Z",
-    failureReason: null,
-    requiresManualReview: false,
-    manualReviewReason: null,
-    listing: {
-      title: "Mechanical Keyboard (Keychron K2)",
-      price: 6200,
-      image:
-        "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-4",
-    paymentId: "PAY-9039884",
-    orderNumber: "ORD-8381",
-    orderStatus: "delivered",
-    buyer: { name: "Tanvir Hasan", email: "tanvir.hasan@gmail.com" },
-    amount: 38000,
-    currency: "BDT",
-    provider: "stripe",
-    status: "paid",
-    transactionId: "pi_3Qw9Ef1gHiJKlm5N3",
-    createdAt: "2026-12-09T09:30:00.000Z",
-    paidAt: "2026-12-09T09:33:00.000Z",
-    failureReason: null,
-    requiresManualReview: false,
-    manualReviewReason: null,
-    listing: {
-      title: "Canon EOS M50 Mirrorless Camera",
-      price: 38000,
-      image:
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-5",
-    paymentId: "PAY-9032110",
-    orderNumber: "ORD-8365",
-    orderStatus: "delivered",
-    buyer: { name: "Mahmudul Haque", email: "mahmudul.h@gmail.com" },
-    amount: 4500,
-    currency: "BDT",
-    provider: "stripe",
-    status: "paid",
-    transactionId: "pi_3Qv7Gh2iJkLMno6P4",
-    createdAt: "2026-12-04T18:10:00.000Z",
-    paidAt: "2026-12-04T18:14:00.000Z",
-    failureReason: null,
-    requiresManualReview: false,
-    manualReviewReason: null,
-    listing: {
-      title: "Classic Leather Wristwatch",
-      price: 4500,
-      image:
-        "https://images.unsplash.com/photo-1524592094714-0f0654e20314?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-6",
-    paymentId: "PAY-9024778",
-    orderNumber: "ORD-8342",
-    orderStatus: "failed",
-    buyer: { name: "Rafiul Karim", email: "rafiul.karim@gmail.com" },
-    amount: 12400,
-    currency: "BDT",
-    provider: "stripe",
-    status: "failed",
-    transactionId: "cs_test_f9E8d7C6b5A4",
-    createdAt: "2026-11-28T13:15:00.000Z",
-    paidAt: null,
-    failureReason: "Card was declined by the issuing bank.",
-    requiresManualReview: false,
-    manualReviewReason: null,
-    listing: {
-      title: "Minimalist Study Desk (Teak Wood)",
-      price: 12400,
-      image:
-        "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-7",
-    paymentId: "PAY-9019004",
-    orderNumber: "ORD-8319",
-    orderStatus: "cancelled",
-    buyer: { name: "Zahin Karim", email: "zahin.karim@gmail.com" },
-    amount: 3200,
-    currency: "BDT",
-    provider: "stripe",
-    status: "expired",
-    transactionId: null,
-    createdAt: "2026-11-21T10:00:00.000Z",
-    paidAt: null,
-    failureReason: null,
-    requiresManualReview: true,
-    manualReviewReason: "Session ended without completion; confirming no duplicate charge exists.",
-    listing: {
-      title: "Running Sneakers (Size 42)",
-      price: 3200,
-      image:
-        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-  {
-    id: "pay-8",
-    paymentId: "PAY-9011026",
-    orderNumber: "ORD-8290",
-    orderStatus: "delivered",
-    buyer: { name: "Farhana Akter", email: "farhana.akter@gmail.com" },
-    amount: 7800,
-    currency: "BDT",
-    provider: "stripe",
-    status: "refunded",
-    transactionId: "pi_3Qu1Ij3kLmNOpq7R5",
-    createdAt: "2026-11-12T15:40:00.000Z",
-    paidAt: "2026-11-12T15:44:00.000Z",
-    failureReason: null,
-    requiresManualReview: true,
-    manualReviewReason: "Refund issued after buyer cancellation; awaiting finance reconciliation.",
-    listing: {
-      title: "Minimalist Wooden Desk Lamp",
-      price: 7800,
-      image:
-        "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=200&q=80",
-    },
-  },
-]
+/** One live row from `GET /api/v1/admin/payments` (admin DTO). */
+type PaymentRow = AdminPaymentItem
 
 const STATUS_TABS: Array<{ label: string; value: PaymentStatus | "" }> = [
   { label: "All Transactions", value: "" },
@@ -245,13 +48,6 @@ const STATUS_TABS: Array<{ label: string; value: PaymentStatus | "" }> = [
   { label: "Expired", value: "expired" },
   { label: "Refunded", value: "refunded" },
 ]
-
-// Date filters are relative to the newest sample payment so the demo stays
-// self-consistent without depending on a hardcoded calendar date.
-const LATEST_SAMPLE_PAYMENT_MS = SAMPLE_PAYMENTS.reduce((latest, payment) => {
-  const ms = new Date(payment.createdAt).getTime()
-  return ms > latest ? ms : latest
-}, 0)
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
@@ -328,14 +124,19 @@ export function AdminPaymentsManager() {
   const [page, setPage] = React.useState(1)
   const [pageSize, setPageSize] = React.useState(6)
 
+  const [items, setItems] = React.useState<PaymentRow[]>([])
+  const [meta, setMeta] = React.useState<AdminPaymentsResponse["meta"] | null>(null)
+  const [loading, setLoading] = React.useState(true)
   const [refreshing, setRefreshing] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const [selectedPayment, setSelectedPayment] = React.useState<SamplePayment | null>(null)
+  const [reviewItems, setReviewItems] = React.useState<PaymentRow[]>([])
+  const [selectedPayment, setSelectedPayment] = React.useState<PaymentRow | null>(null)
 
   const detailDialogRef = React.useRef<HTMLDivElement | null>(null)
   const lastFocusedRef = React.useRef<HTMLElement | null>(null)
+  const requestIdRef = React.useRef(0)
 
-  function openPaymentDetails(payment: SamplePayment) {
+  function openPaymentDetails(payment: PaymentRow) {
     lastFocusedRef.current = document.activeElement as HTMLElement | null
     setSelectedPayment(payment)
   }
@@ -361,78 +162,86 @@ export function AdminPaymentsManager() {
     }
   }, [selectedPayment])
 
-  const kpis = React.useMemo(() => {
-    let successfulAmount = 0
-    let pendingAmount = 0
-    let failedAmount = 0
-    let totalAmount = 0
-    let successful = 0
-    let pending = 0
-    let failed = 0
-
-    for (const payment of SAMPLE_PAYMENTS) {
-      totalAmount += payment.amount
-      if (payment.status === "paid") {
-        successful += 1
-        successfulAmount += payment.amount
-      } else if (payment.status === "pending") {
-        pending += 1
-        pendingAmount += payment.amount
-      } else if (payment.status === "failed") {
-        failed += 1
-        failedAmount += payment.amount
+  const load = React.useCallback(
+    async (options: { quiet?: boolean } = {}) => {
+      const requestId = requestIdRef.current + 1
+      requestIdRef.current = requestId
+      if (options.quiet) {
+        setRefreshing(true)
+      } else {
+        setLoading(true)
       }
-    }
+      setError(null)
+      try {
+        // The backend owns filtering, sorting and pagination for payments.
+        const response = await fetchAdminPayments({
+          search,
+          status: statusFilter,
+          provider: providerFilter,
+          dateRange,
+          sort: sortOrder,
+          page,
+          limit: pageSize,
+        })
+        if (requestIdRef.current !== requestId) return
+        setItems(response.items)
+        setMeta(response.meta)
 
-    return {
-      total: SAMPLE_PAYMENTS.length,
-      totalAmount,
-      successful,
-      successfulAmount,
-      pending,
-      pendingAmount,
-      failed,
-      failedAmount,
-    }
-  }, [])
-
-  const reviewPayments = React.useMemo(
-    () => SAMPLE_PAYMENTS.filter((payment) => payment.requiresManualReview),
-    [],
+        // The manual-review queue mirrors the whole matching set, not just the
+        // current page, so it is fetched separately and bounded.
+        const reviewResponse = await fetchAdminPayments({
+          search,
+          provider: providerFilter,
+          dateRange,
+          sort: sortOrder,
+          requiresManualReview: "true",
+          page: 1,
+          limit: 6,
+        })
+        if (requestIdRef.current !== requestId) return
+        setReviewItems(reviewResponse.items)
+      } catch {
+        if (requestIdRef.current !== requestId) return
+        setError("Could not load payments. Please check your connection and try again.")
+      } finally {
+        if (requestIdRef.current === requestId) {
+          setLoading(false)
+          setRefreshing(false)
+        }
+      }
+    },
+    [search, statusFilter, providerFilter, dateRange, sortOrder, page, pageSize],
   )
 
-  const filteredPayments = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const windowDays =
-      dateRange === "7d" ? 7 : dateRange === "30d" ? 30 : dateRange === "90d" ? 90 : null
+  // Debounced reload whenever filters, sort, page or page size change.
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      void load()
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [load])
 
-    const list = SAMPLE_PAYMENTS.filter((payment) => {
-      if (statusFilter && payment.status !== statusFilter) return false
-      if (providerFilter && payment.provider !== providerFilter) return false
-      if (windowDays !== null) {
-        const paymentMs = new Date(payment.createdAt).getTime()
-        if (LATEST_SAMPLE_PAYMENT_MS - paymentMs > windowDays * 24 * 60 * 60 * 1000) return false
-      }
-      if (q) {
-        const haystack =
-          `${payment.paymentId} ${payment.orderNumber} ${payment.buyer.name}`.toLowerCase()
-        if (!haystack.includes(q)) return false
-      }
-      return true
-    })
+  // KPI cards are driven entirely by the backend's counts + amount totals.
+  const counts = meta?.counts
+  const kpis = React.useMemo(
+    () => ({
+      total: counts?.total ?? 0,
+      totalAmount: counts?.totals.all ?? 0,
+      successful: counts?.paid ?? 0,
+      successfulAmount: counts?.totals.paid ?? 0,
+      pending: counts?.pending ?? 0,
+      pendingAmount: counts?.totals.pending ?? 0,
+      failed: counts?.failed ?? 0,
+      failedAmount: counts?.totals.failed ?? 0,
+    }),
+    [counts],
+  )
 
-    return list.sort((a, b) => {
-      const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      return sortOrder === "oldest" ? diff : -diff
-    })
-  }, [search, statusFilter, providerFilter, dateRange, sortOrder])
-
-  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize))
+  const reviewPayments = reviewItems
+  const filteredPayments = items
+  const totalPages = Math.max(1, meta?.totalPages ?? 1)
   const safePage = Math.min(page, totalPages)
-  const paginatedPayments = React.useMemo(() => {
-    const start = (safePage - 1) * pageSize
-    return filteredPayments.slice(start, start + pageSize)
-  }, [filteredPayments, safePage, pageSize])
+  const paginatedPayments = filteredPayments
 
   const hasActiveFilters =
     search.trim() !== "" ||
@@ -451,13 +260,11 @@ export function AdminPaymentsManager() {
   }
 
   function handleRefresh() {
-    if (refreshing) return
-    setError(null)
-    setRefreshing(true)
-    setTimeout(() => setRefreshing(false), 300)
+    if (refreshing || loading) return
+    void load({ quiet: true })
   }
 
-  return (
+    return (
     <div className="space-y-6">
       {/* Page Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -481,9 +288,6 @@ export function AdminPaymentsManager() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center rounded-full bg-[#F5E4DE] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-burgundy">
-            Illustrative Sample Values
-          </span>
           <button
             type="button"
             onClick={handleRefresh}
@@ -758,7 +562,7 @@ export function AdminPaymentsManager() {
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-burgundy">{payment.paymentId}</p>
                     <p className="mt-0.5 text-[11px] text-[#8B8585]">
-                      Order {payment.orderNumber}
+                      Order {payment.order?.orderNumber ?? "—"}
                     </p>
                   </div>
                   <PaymentStatusBadge status={payment.status} />
@@ -790,10 +594,16 @@ export function AdminPaymentsManager() {
             ? "Refreshing payments."
             : error
               ? error
-              : `${filteredPayments.length} payment${filteredPayments.length === 1 ? "" : "s"} found.`}
+              : `${meta?.total ?? 0} payment${(meta?.total ?? 0) === 1 ? "" : "s"} found.`}
         </p>
 
-        {error ? (
+        {loading ? (
+          <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
+            <RefreshCw className="size-8 animate-spin text-peach" aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold text-charcoal">Loading payments…</p>
+            <p className="mt-1 text-xs text-[#8B8585]">Fetching the latest marketplace transactions.</p>
+          </div>
+        ) : error ? (
           <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white p-8 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <AlertCircle className="size-8 text-red-600" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-charcoal">{error}</p>
@@ -813,10 +623,12 @@ export function AdminPaymentsManager() {
           <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <CreditCard className="size-9 text-peach" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-charcoal">
-              No payments match your filters
+              {hasActiveFilters ? "No payments match your filters" : "No payments yet"}
             </p>
             <p className="mt-1 text-xs text-[#8B8585]">
-              Try clearing your search or selecting a different payment status.
+              {hasActiveFilters
+                ? "Try clearing your search or selecting a different payment status."
+                : "Payments will appear here once buyers start checking out."}
             </p>
             {hasActiveFilters && (
               <button
@@ -857,10 +669,10 @@ export function AdminPaymentsManager() {
                         {payment.paymentId}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-charcoal">
-                        {payment.orderNumber}
+                        {payment.order?.orderNumber ?? "—"}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-charcoal">
-                        {payment.buyer.name}
+                        {payment.buyer?.name ?? "—"}
                       </td>
                       <td className="px-4 py-3.5 text-xs font-bold text-charcoal">
                         {formatBdt(payment.amount)}
@@ -908,14 +720,14 @@ export function AdminPaymentsManager() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-burgundy">{payment.paymentId}</p>
-                      <p className="text-[11px] text-[#8B8585]">Order {payment.orderNumber}</p>
+                      <p className="text-[11px] text-[#8B8585]">Order {payment.order?.orderNumber ?? "—"}</p>
                     </div>
                     <PaymentStatusBadge status={payment.status} />
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8B8585]">
                     <span>
-                      Buyer: <strong className="text-charcoal">{payment.buyer.name}</strong> ·{" "}
+                      Buyer: <strong className="text-charcoal">{payment.buyer?.name ?? "—"}</strong> ·{" "}
                       <span className="capitalize">{payment.provider}</span>
                     </span>
                     <ManualReviewBadge required={payment.requiresManualReview} />
@@ -1100,35 +912,51 @@ export function AdminPaymentsManager() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
                   Related Order
                 </p>
-                <div className="mt-3 flex items-center gap-3.5">
-                  {selectedPayment.listing.image ? (
-                    <Image
-                      src={selectedPayment.listing.image}
-                      alt={selectedPayment.listing.title}
-                      width={56}
-                      height={56}
-                      unoptimized
-                      className="size-14 shrink-0 rounded-xl border border-[#EFE2DC] object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-[#EFE2DC] bg-white text-burgundy">
-                      <Package className="size-5" aria-hidden="true" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-charcoal">
-                      {selectedPayment.listing.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#8B8585]">
-                      Order <span className="font-semibold text-charcoal">{selectedPayment.orderNumber}</span>
-                      {" · "}
-                      <span className="capitalize">{selectedPayment.orderStatus}</span>
-                    </p>
-                    <p className="mt-0.5 text-xs font-bold text-burgundy">
-                      {formatBdt(selectedPayment.listing.price)} ({selectedPayment.currency})
-                    </p>
+                {selectedPayment.order || selectedPayment.listing ? (
+                  <div className="mt-3 flex items-center gap-3.5">
+                    {selectedPayment.listing?.image ? (
+                      <Image
+                        src={selectedPayment.listing.image}
+                        alt={selectedPayment.listing.title}
+                        width={56}
+                        height={56}
+                        unoptimized
+                        className="size-14 shrink-0 rounded-xl border border-[#EFE2DC] object-cover"
+                      />
+                    ) : (
+                      <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-[#EFE2DC] bg-white text-burgundy">
+                        <Package className="size-5" aria-hidden="true" />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-charcoal">
+                        {selectedPayment.listing?.title ?? "Listing no longer available"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#8B8585]">
+                        Order{" "}
+                        <span className="font-semibold text-charcoal">
+                          {selectedPayment.order?.orderNumber ?? "—"}
+                        </span>
+                        {selectedPayment.order ? (
+                          <>
+                            {" · "}
+                            <span className="capitalize">{selectedPayment.order.orderStatus}</span>
+                          </>
+                        ) : null}
+                      </p>
+                      {selectedPayment.listing ? (
+                        <p className="mt-0.5 text-xs font-bold text-burgundy">
+                          {formatBdt(selectedPayment.listing.price)} ({selectedPayment.currency})
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#EFE2DC] bg-white px-4 py-3 text-xs text-[#8B8585]">
+                    <AlertCircle className="size-4 text-peach" aria-hidden="true" />
+                    The related order or listing is no longer available.
+                  </div>
+                )}
               </div>
 
               {/* Buyer Information */}
@@ -1136,8 +964,10 @@ export function AdminPaymentsManager() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
                   Buyer Information
                 </p>
-                <p className="mt-2 font-semibold text-charcoal">{selectedPayment.buyer.name}</p>
-                <p className="mt-0.5 text-[#8B8585]">{selectedPayment.buyer.email}</p>
+                <p className="mt-2 font-semibold text-charcoal">
+                  {selectedPayment.buyer?.name ?? "Buyer record no longer available"}
+                </p>
+                <p className="mt-0.5 text-[#8B8585]">{selectedPayment.buyer?.email ?? "—"}</p>
               </div>
 
               {/* Additional Information */}
@@ -1146,12 +976,6 @@ export function AdminPaymentsManager() {
                   Additional Information
                 </p>
                 <dl className="mt-2 space-y-2">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-[#8B8585]">Failure Reason</dt>
-                    <dd className="max-w-[65%] text-right font-semibold text-charcoal">
-                      {selectedPayment.failureReason ?? "—"}
-                    </dd>
-                  </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-[#8B8585]">Manual Review Required</dt>
                     <dd>

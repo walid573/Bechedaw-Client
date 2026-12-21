@@ -67,7 +67,11 @@ function BuyerSidebarContent({
   async function handleLogout() {
     if (loggingOut) return
     setLoggingOut(true)
-    await logout()
+    const result = await logout()
+    if (result?.ok === false) {
+      setLoggingOut(false)
+      return
+    }
     router.replace("/")
   }
 

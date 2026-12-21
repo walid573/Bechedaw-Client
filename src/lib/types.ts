@@ -75,3 +75,22 @@ export interface FooterPayment {
   label: string
   icon: "visa" | "mastercard" | "amex" | "paypal" | "googlePay" | "applePay"
 }
+
+export type NotificationType =
+  | "listing_approved"
+  | "listing_rejected"
+  | "seller_application_approved"
+  | "seller_application_rejected"
+  | "new_order"
+  | "payment_success"
+  | "review_moderated"
+
+export interface Notification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  isRead: boolean
+  relatedId: string | null
+  createdAt: string
+}

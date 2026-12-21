@@ -15,17 +15,49 @@ import {
 } from "@/components/auth-page-shell"
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, isValidEmail } from "@/lib/auth"
 import { DASHBOARD_HOME } from "@/lib/navigation"
+import type { UserRole } from "@/lib/types"
 import { cn } from "@/lib/utils"
+
+const SAFE_NEXT_ORIGIN = "https://bechedaw.local"
 
 function getSafeNextPath(raw: string | null): string | null {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null
   return raw
 }
 
+/**
+ * Resolves where to send an authenticated user after login. Non-dashboard
+ * destinations (checkout, listings, etc.) are preserved, while dashboard
+ * destinations must match the freshly authenticated role's own section.
+ */
+export function resolvePostLoginDestination(
+  rawNext: string | null,
+  role: UserRole,
+): string {
+  const home = DASHBOARD_HOME[role]
+  const nextPath = getSafeNextPath(rawNext)
+  if (!nextPath) return home
+
+  let pathname: string
+  try {
+    const parsed = new URL(nextPath, SAFE_NEXT_ORIGIN)
+    if (parsed.origin !== SAFE_NEXT_ORIGIN) return home
+    pathname = parsed.pathname
+  } catch {
+    return home
+  }
+
+  const isDashboardRoute = pathname === "/dashboard" || pathname.startsWith("/dashboard/")
+  if (!isDashboardRoute) return nextPath
+
+  const inOwnDashboard = pathname === home || pathname.startsWith(`${home}/`)
+  return inOwnDashboard ? nextPath : home
+}
+
 function SignInContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const nextPath = getSafeNextPath(searchParams.get("next"))
+  const rawNext = searchParams.get("next")
   const { user, hydrated, login } = useAuth()
   const role = user?.role
   const [email, setEmail] = React.useState("")
@@ -37,12 +69,13 @@ function SignInContent() {
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
 
-  // Already signed in: go to intended `next` path if safe, else dashboard for this role.
+  // Single navigation point: wait until the fresh session and marketplace
+  // profile role are ready, then resolve the role-safe destination.
   React.useEffect(() => {
     if (hydrated && role) {
-      router.replace(nextPath ?? DASHBOARD_HOME[role])
+      router.replace(resolvePostLoginDestination(rawNext, role))
     }
-  }, [hydrated, role, nextPath, router])
+  }, [hydrated, role, rawNext, router])
 
   function validateEmail(value: string): string | undefined {
     if (!value.trim()) return "Enter your email address."
@@ -74,7 +107,8 @@ function SignInContent() {
       setSubmitting(false)
       return
     }
-    router.replace(nextPath ?? "/dashboard")
+    // The hydration/role effect above owns the redirect after the fresh
+    // marketplace profile is loaded. Keep the form disabled until it runs.
   }
 
   function fillDemo(demoEmail: string) {

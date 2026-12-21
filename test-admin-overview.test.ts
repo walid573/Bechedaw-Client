@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it, expect, mock } from "bun:test"
 import * as React from "react"
 import { JSDOM } from "jsdom"
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import type { Root } from "react-dom/client"
 
 /**
  * Admin Overview must render real aggregation data.
@@ -40,6 +40,11 @@ function setupJsdom(): void {
 }
 
 setupJsdom()
+
+// react-dom computes DOM feature detection once at import time. Load it only
+// after this file's jsdom globals exist so this file cannot disable input
+// events for later jsdom tests in the shared bun process.
+const { createRoot } = await import("react-dom/client")
 
 type Overview = {
   generatedAt: string

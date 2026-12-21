@@ -17,7 +17,7 @@ interface AuthContextValue {
   hydrated: boolean
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
   signup: (name: string, email: string, password: string) => Promise<AuthResult>
-  logout: () => Promise<void>
+  logout: () => Promise<AuthResult>
   refreshProfile: () => Promise<MarketplaceProfile | null>
 }
 
@@ -51,38 +51,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = React.useState<MarketplaceProfile | null>(null)
   const [profileUserId, setProfileUserId] = React.useState<string | null>(null)
   const [profileLoadedFor, setProfileLoadedFor] = React.useState<string | null>(null)
+  const profileRequestIdRef = React.useRef(0)
+
+  const clearProfileState = React.useCallback(() => {
+    // Invalidate any in-flight profile request from the previous account.
+    profileRequestIdRef.current += 1
+    setProfile(null)
+    setProfileUserId(null)
+    setProfileLoadedFor(null)
+  }, [])
 
   const refreshProfile = React.useCallback(async (): Promise<MarketplaceProfile | null> => {
     if (!sessionUserId) {
-      setProfile(null)
-      setProfileUserId(null)
-      setProfileLoadedFor(null)
+      clearProfileState()
       return null
     }
+    const targetUserId = sessionUserId
+    const requestId = ++profileRequestIdRef.current
     // Refresh the marketplace profile and the BetterAuth session together so
     // role/sellerStatus/avatar come from the authoritative marketplace record.
     const refreshed = await refreshAuthenticatedProfile({
-      sessionUserId,
+      sessionUserId: targetUserId,
       refetchSession: refetch,
     })
+    if (requestId !== profileRequestIdRef.current) return null
     if (refreshed) {
       setProfile(refreshed)
-      setProfileUserId(sessionUserId)
-      setProfileLoadedFor(sessionUserId)
+      setProfileUserId(targetUserId)
+      setProfileLoadedFor(targetUserId)
       return refreshed
     }
     // Never fall back to a stale BetterAuth session role on auth failure or error.
     setProfile(null)
     setProfileUserId(null)
-    setProfileLoadedFor(sessionUserId)
+    setProfileLoadedFor(targetUserId)
     return null
-  }, [sessionUserId, refetch])
+  }, [sessionUserId, refetch, clearProfileState])
 
   React.useEffect(() => {
-    if (isPending || !sessionUserId) return
+    if (!sessionUserId) {
+      clearProfileState()
+      return
+    }
+    if (isPending) return
+    const requestId = ++profileRequestIdRef.current
     let cancelled = false
     void fetchMarketplaceProfile().then((result) => {
-      if (cancelled) return
+      if (cancelled || requestId !== profileRequestIdRef.current) return
       if (result.ok && result.profile) {
         setProfile(result.profile)
         setProfileUserId(sessionUserId)
@@ -95,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [isPending, sessionUserId])
+  }, [isPending, sessionUserId, clearProfileState])
 
   const isProfileReady = !sessionUserId || profileLoadedFor === sessionUserId
   const activeProfile =
@@ -110,6 +125,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string,
     rememberMe = true
   ): Promise<AuthResult> {
+    // Clear the previous account's profile before starting a new auth flow; the
+    // request-id bump also ignores any late response from the old account.
+    clearProfileState()
     try {
       const { error } = await authClient.signIn.email({
         email: email.trim().toLowerCase(),
@@ -117,9 +135,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rememberMe,
       })
       if (error) return { ok: false, error: authErrorMessage(error) }
-      setProfile(null)
-      setProfileUserId(null)
-      setProfileLoadedFor(null)
       await refetch()
       return { ok: true }
     } catch {
@@ -128,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signup(name: string, email: string, password: string): Promise<AuthResult> {
+    clearProfileState()
     try {
       const { error } = await authClient.signUp.email({
         name: name.trim(),
@@ -136,27 +152,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       if (error) return { ok: false, error: authErrorMessage(error) }
       await refetch()
-      setProfileLoadedFor(null)
       return { ok: true }
     } catch {
       return { ok: false, error: NETWORK_ERROR }
     }
   }
 
-  async function logout(): Promise<void> {
+  async function logout(): Promise<AuthResult> {
     try {
-      await authClient.signOut()
+      const { error } = await authClient.signOut()
+      if (error) {
+        return { ok: false, error: authErrorMessage(error) }
+      }
     } catch {
-      // Keep the server session state authoritative; refetch below reconciles the UI.
+      return { ok: false, error: NETWORK_ERROR }
     }
-    setProfile(null)
-    setProfileUserId(null)
-    setProfileLoadedFor(null)
+    clearProfileState()
     try {
       await refetch()
     } catch {
-      // Ignore refetch failures; the next session check will reconcile.
+      // Sign-out already invalidated the server session; the next session check
+      // will reconcile any client-side refetch failure.
     }
+    return { ok: true }
   }
 
   return (

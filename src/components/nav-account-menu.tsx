@@ -127,8 +127,8 @@ export function AccountMenu({ user }: { user: AppUser }) {
 
   async function handleLogout() {
     setOpen(false)
-    await logout()
-    router.replace("/")
+    const result = await logout()
+    if (result?.ok !== false) router.replace("/")
   }
 
   return (

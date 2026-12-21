@@ -28,12 +28,22 @@ declare module "bun:test" {
     toEqual(expected: unknown): void
     toBeNull(): void
     toBeUndefined(): void
+    toBeDefined(): void
+    toBeTruthy(): void
+    toHaveLength(n: number): void
     toHaveBeenCalledTimes(n: number): void
     toHaveBeenCalled(): void
     toContain(expected: string): void
+    toThrow(expected?: string): void
+    resolves: { toBe(expected: unknown): Promise<void> }
     not: {
       toHaveBeenCalled(): void
       toBe(expected: unknown): void
+      toBeNull(): void
+      toBeUndefined(): void
+      toBeDefined(): void
+      toContain(expected: string): void
+      toHaveLength(n: number): void
     }
   }
 }
