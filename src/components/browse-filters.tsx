@@ -5,16 +5,10 @@ import type { FormEvent, ReactNode } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
 import { fetchCategories, type CategorySummary } from "@/lib/api/seller"
+import { CONDITION_OPTIONS } from "@/lib/conditions"
 
 // Condition values mirror the backend enum exactly
-// (new | like_new | good | fair); "Used" listings are stored as `fair`.
-const conditions = [
-  { label: "New", value: "new" },
-  { label: "Like New", value: "like_new" },
-  { label: "Good", value: "good" },
-  { label: "Used", value: "fair" },
-]
-
+// (new | like_new | good | fair); labels come from the shared utility.
 const locations = [
   "Dhaka",
   "Chattogram",
@@ -198,7 +192,7 @@ export function BrowseFilters() {
 
       {/* Condition */}
       <FilterSection title="Condition">
-        {conditions.map((c) => (
+        {CONDITION_OPTIONS.map((c) => (
           <CheckRow
             key={c.value}
             label={c.label}

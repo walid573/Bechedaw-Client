@@ -1,3 +1,5 @@
+import type { Condition } from "./conditions"
+
 export type UserRole = "user" | "seller" | "admin"
 
 /** Matches `SELLER_STATUSES` in bechedaw-server/src/models/user.ts. */
@@ -20,7 +22,12 @@ export interface Listing {
   category: string
   price: number
   currency: string
-  condition: "Like New" | "Good" | "Used"
+  /**
+   * Backend condition enum value; render via `formatConditionLabel`.
+   * Optional: absent when the API omits or returns an unrecognised condition,
+   * so the UI can hide the label instead of misrepresenting the item.
+   */
+  condition?: Condition
   location: string
   image: string
   imageAlt: string
@@ -29,6 +36,8 @@ export interface Listing {
   tags?: string[]
   /** Present for live DB listings loaded from the marketplace API. */
   description?: string
+  /** ISO-8601 creation timestamp from the backend, when available. */
+  createdAt?: string
   /** Real seller profile id for DB listings (absent on demo listings). */
   sellerId?: string
   sellerName?: string

@@ -1,8 +1,8 @@
 import type {
-  SellerListingCondition,
   SellerListingDetail,
   SellerListingStatus,
 } from "@/lib/api/seller"
+import { isCondition } from "@/lib/conditions"
 import { backendRequest, type BackendResult } from "@/lib/api/server"
 import type { ApiResponse } from "@/lib/api/types"
 
@@ -38,7 +38,6 @@ interface RawListing {
   updatedAt?: unknown
 }
 
-const CONDITIONS: SellerListingCondition[] = ["new", "like_new", "good", "fair"]
 const STATUSES: SellerListingStatus[] = ["active", "pending", "sold", "rejected"]
 
 function toId(value: unknown): string {
@@ -75,9 +74,7 @@ function normalizeListing(raw: unknown): SellerListingDetail | null {
   if (typeof doc.title !== "string" || typeof doc.description !== "string") return null
   if (typeof doc.price !== "number" || !Number.isFinite(doc.price)) return null
 
-  const condition = CONDITIONS.includes(doc.condition as SellerListingCondition)
-    ? (doc.condition as SellerListingCondition)
-    : null
+  const condition = isCondition(doc.condition) ? doc.condition : null
   const status = STATUSES.includes(doc.status as SellerListingStatus)
     ? (doc.status as SellerListingStatus)
     : null

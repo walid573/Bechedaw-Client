@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth-provider";
+import { WishlistProvider } from "@/components/wishlist-provider";
 import { Toaster } from "@/components/ui/toast";
 
 const geistSans = Geist({
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          <Toaster>
-            <AppShell>{children}</AppShell>
-          </Toaster>
+          <WishlistProvider>
+            <Toaster>
+              <AppShell>{children}</AppShell>
+            </Toaster>
+          </WishlistProvider>
         </AuthProvider>
       </body>
     </html>

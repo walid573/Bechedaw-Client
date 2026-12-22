@@ -1,3 +1,4 @@
+import { CONDITION_VALUES, type Condition } from "@/lib/conditions"
 import type { ApiResponse } from "@/lib/api/types"
 import type { PaymentStatus, ShippingAddressDto } from "@/lib/api/orders"
 
@@ -201,9 +202,9 @@ export interface SellerListingSummary {
 /* -------------------------------------------------------------------------- */
 
 /** Matches the `listings.condition` enum in bechedaw-server/src/models/listing.ts. */
-export const SELLER_LISTING_CONDITIONS = ["new", "like_new", "good", "fair"] as const
+export const SELLER_LISTING_CONDITIONS = CONDITION_VALUES
 
-export type SellerListingCondition = (typeof SELLER_LISTING_CONDITIONS)[number]
+export type SellerListingCondition = Condition
 
 /**
  * Full seller-owned listing row, as returned by `GET /sellers/me/listings`
@@ -344,7 +345,7 @@ export interface CreateListingRequest {
   title: string
   description: string
   price: number
-  condition: "new" | "like_new" | "good" | "fair"
+  condition: Condition
   images?: string[]
   location?: string
 }
@@ -456,7 +457,7 @@ export interface UpdateListingRequest {
   description?: string
   price?: number
   categoryId?: string
-  condition?: "new" | "like_new" | "good" | "fair"
+  condition?: Condition
   images?: string[]
   location?: string
 }

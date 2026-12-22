@@ -1,4 +1,5 @@
 import type { ApiResponse, ApiSuccess } from "@/lib/api/types"
+import type { Condition } from "@/lib/conditions"
 
 export type AdminUserRole = "user" | "seller" | "admin"
 export type AdminSellerStatus = "none" | "pending" | "approved" | "rejected"
@@ -233,7 +234,7 @@ export interface AdminListingItem {
   description: string
   price: number
   currency: "BDT"
-  condition: "new" | "like_new" | "good" | "fair"
+  condition: Condition
   status: AdminListingStatus
   images: string[]
   location: string | null

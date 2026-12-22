@@ -37,6 +37,10 @@ export async function POST(request: Request) {
     payload && typeof payload === "object" && "listingId" in payload
       ? (payload as { listingId?: unknown }).listingId
       : undefined
+  const shippingAddress =
+    payload && typeof payload === "object" && "shippingAddress" in payload
+      ? (payload as { shippingAddress?: unknown }).shippingAddress
+      : undefined
 
   if (typeof listingId !== "string" || !listingId.trim()) {
     return NextResponse.json(
@@ -49,9 +53,30 @@ export async function POST(request: Request) {
     )
   }
 
+  // The backend requires an immutable shipping-address snapshot on every
+  // order. Forward it so the backend's strict schema can validate the fields
+  // (amount, seller, status, etc. are still never accepted from the client).
+  if (
+    !shippingAddress ||
+    typeof shippingAddress !== "object" ||
+    Array.isArray(shippingAddress)
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "A valid shipping address is required.",
+        error: { code: "VALIDATION_ERROR" },
+      },
+      { status: 400 },
+    )
+  }
+
   const { status, body } = await backendRequest<OrderDetail>("/api/v1/orders", {
     method: "POST",
-    body: { listingId: listingId.trim() },
+    body: {
+      listingId: listingId.trim(),
+      shippingAddress,
+    },
   })
   return NextResponse.json(body, { status })
 }

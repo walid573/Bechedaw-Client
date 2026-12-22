@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, MapPin, Navigation, Recycle, Search, Tag } from "lucide-react"
+import { buildHeroBrowseUrl } from "@/lib/browse-search"
 
 const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"]
 
@@ -17,21 +18,16 @@ const highlights = [
 export function HeroSection() {
   const router = useRouter()
 
-  // Preserve any active browse params already in the URL (relevant when this
-  // hero is rendered over a filtered view); q/location come from the form.
-  // Read at submit time to avoid useSearchParams on this static page.
+  // Current URL params (e.g. sort/filters) are preserved; q/location come from
+  // the form. All Locations (empty location) removes any location filter.
+  // Read at submit time to avoid useSearchParams on this page.
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const query = String(data.get("q") ?? "").trim()
-    const location = String(data.get("location") ?? "").trim()
-    const params = new URLSearchParams(window.location.search)
-    if (query) params.set("q", query)
-    else params.delete("q")
-    if (location) params.set("location", location)
-    params.delete("page")
-    const qs = params.toString()
-    router.push(qs ? `/browse?${qs}` : "/browse", { scroll: false })
+    const query = String(data.get("q") ?? "")
+    const location = String(data.get("location") ?? "")
+    const href = buildHeroBrowseUrl(window.location.search, query, location)
+    router.push(href, { scroll: false })
   }
 
   return (
@@ -74,8 +70,10 @@ export function HeroSection() {
               <select
                 name="location"
                 aria-label="Location"
+                defaultValue=""
                 className="w-full appearance-none bg-transparent pl-2 pr-5 text-sm text-charcoal outline-none"
               >
+                <option value="">All Locations</option>
                 {locations.map((city) => (
                   <option key={city}>{city}</option>
                 ))}
@@ -98,7 +96,7 @@ export function HeroSection() {
               Explore Listings <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
             <Link
-              href="/sell"
+              href="/apply-seller"
               className="inline-flex h-12 items-center border border-burgundy bg-white px-6 text-sm font-semibold text-burgundy hover:bg-burgundy/5"
             >
               Start Selling

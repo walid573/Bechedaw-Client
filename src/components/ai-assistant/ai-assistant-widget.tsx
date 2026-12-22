@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { askAssistant } from "@/lib/api/ai"
 import type { ConversationMessage, RecommendedListing } from "@/lib/api/ai"
 import { AssistantMarkdown } from "./assistant-markdown"
-import { formatConditionLabel } from "./condition-label"
+import { formatConditionLabel } from "@/lib/conditions"
 
 const BURGUNDY = "#702D3C"
 const BURGUNDY_LIGHT = "bg-burgundy/10"

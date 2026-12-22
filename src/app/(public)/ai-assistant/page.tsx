@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Send, Loader2, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatConditionLabel } from "@/lib/conditions";
 
 interface Message {
   role: "user" | "assistant";
@@ -160,7 +161,7 @@ export default function AIAssistantPage() {
                           className="block p-2 rounded-lg bg-burgundy/5 border border-burgundy/10 hover:bg-burgundy/10 transition-colors"
                         >
                           <p className="font-medium text-sm">{listing.title}</p>
-                          <p className="text-xs">৳{listing.price.toLocaleString()} · {listing.condition}</p>
+                          <p className="text-xs">৳{listing.price.toLocaleString()} · {formatConditionLabel(listing.condition)}</p>
                         </Link>
                       ))}
                     </div>

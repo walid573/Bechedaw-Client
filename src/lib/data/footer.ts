@@ -23,7 +23,7 @@ export const footerColumns: FooterColumn[] = [
   {
     title: "For Sellers",
     links: [
-      { label: "Sell on Bechedaw", href: "/sell" },
+      { label: "Sell on Bechedaw", href: "/apply-seller" },
       { label: "Seller Guide", href: "/seller-guide" },
       { label: "Pricing", href: "/pricing" },
       { label: "Success Stories", href: "/success-stories" },

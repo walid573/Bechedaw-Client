@@ -20,6 +20,11 @@ import {
   type CategorySummary,
   type CreateListingRequest,
 } from "@/lib/api/seller"
+import {
+  CONDITION_OPTIONS,
+  formatConditionLabel,
+  type Condition,
+} from "@/lib/conditions"
 
 const MAX_IMAGES = 5
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -34,14 +39,6 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     binary += String.fromCharCode(bytes[i])
   }
   return btoa(binary)
-}
-
-const CONDITION_LABELS = ["New", "Like New", "Good", "Used"] as const
-const CONDITION_MAP: Record<(typeof CONDITION_LABELS)[number], "new" | "like_new" | "good" | "fair"> = {
-  New: "new",
-  "Like New": "like_new",
-  Good: "good",
-  Used: "fair",
 }
 
 const CITIES = ["Dhaka", "Chattogram", "Sylhet", "Khulna"] as const
@@ -93,7 +90,7 @@ export default function CreateListing() {
   const [categoryId, setCategoryId] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [price, setPrice] = React.useState("")
-  const [conditionLabel, setConditionLabel] = React.useState<typeof CONDITION_LABELS[number]>("Like New")
+  const [condition, setCondition] = React.useState<Condition>("like_new")
   const [city, setCity] = React.useState<typeof CITIES[number]>("Dhaka")
   const [area, setArea] = React.useState("")
   const [images, setImages] = React.useState<ImageState[]>([])
@@ -108,8 +105,6 @@ export default function CreateListing() {
   const submittingRef = React.useRef(false)
 
   const formattedPrice = price ? Number(price).toLocaleString("en-US") : ""
-
-  const condition = CONDITION_MAP[conditionLabel]
 
   // Load real categories on page load.
   React.useEffect(() => {
@@ -225,11 +220,6 @@ export default function CreateListing() {
       return
     }
 
-    if (!condition) {
-      setSubmitError("Please select a valid condition.")
-      return
-    }
-
     const location = area.trim()
       ? `${city.trim()}, ${area.trim()}`
       : city.trim()
@@ -327,7 +317,7 @@ export default function CreateListing() {
     setTitle("")
     setDescription("")
     setPrice("")
-    setConditionLabel("Like New")
+    setCondition("like_new")
     setCity("Dhaka")
     setArea("")
     setImages((prev) => {
@@ -593,20 +583,20 @@ export default function CreateListing() {
                   <fieldset>
                     <legend className={labelClass}>Condition</legend>
                     <div className="grid grid-cols-3 gap-2">
-                      {CONDITION_LABELS.map((c) => (
+                      {CONDITION_OPTIONS.map((option) => (
                         <button
-                          key={c}
+                          key={option.value}
                           type="button"
-                          onClick={() => setConditionLabel(c)}
-                          aria-pressed={conditionLabel === c}
+                          onClick={() => setCondition(option.value)}
+                          aria-pressed={condition === option.value}
                           className={cn(
                             "h-10 rounded-lg border text-xs font-medium transition-colors",
-                            conditionLabel === c
+                            condition === option.value
                               ? "border-burgundy/50 bg-[#ffe6df] text-burgundy"
                               : "border-burgundy/10 bg-white text-charcoal/65 hover:bg-warm-ivory",
                           )}
                         >
-                          {c}
+                          {option.label}
                         </button>
                       ))}
                     </div>
@@ -684,7 +674,7 @@ export default function CreateListing() {
                         {title || "Product title"}
                       </h3>
                       <span className="mt-0.5 shrink-0 rounded-full bg-[#ffe6df] px-2 py-0.5 text-[8px] font-bold uppercase tracking-wide text-burgundy">
-                        {conditionLabel}
+                        {formatConditionLabel(condition)}
                       </span>
                     </div>
                     <p className="mt-2 text-sm text-charcoal">৳{formattedPrice || "0"}</p>

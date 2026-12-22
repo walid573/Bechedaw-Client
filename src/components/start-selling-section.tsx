@@ -23,13 +23,13 @@ export function StartSellingSection() {
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-5">
               <Link
-                href="/listing/create"
+                href="/apply-seller"
                 className="inline-flex h-11 items-center gap-1 bg-burgundy px-5 text-[13px] font-bold text-white transition-colors hover:bg-burgundy/90"
               >
                 Start Selling <span aria-hidden="true">→</span>
               </Link>
               <Link
-                href="/listings"
+                href="/browse"
                 className="text-[13px] font-semibold text-burgundy transition-colors hover:text-burgundy/70"
               >
                 Explore Listings

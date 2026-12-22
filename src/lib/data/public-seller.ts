@@ -1,11 +1,11 @@
 import type {
   PublicSeller,
-  PublicSellerCondition,
   PublicSellerListing,
   PublicSellerPagination,
   PublicSellerProfileData,
   PublicSellerSort,
 } from "@/lib/api/public-seller"
+import { isCondition } from "@/lib/conditions"
 
 /**
  * Server-side lookup of a public seller profile through the Express API
@@ -57,16 +57,14 @@ function normalizeSeller(raw: unknown): PublicSeller | null {
   }
 }
 
-const CONDITIONS: readonly PublicSellerCondition[] = ["new", "like_new", "good", "fair"]
-
 function normalizeListing(raw: unknown): PublicSellerListing | null {
   if (!isRecord(raw)) return null
   if (typeof raw.id !== "string" || raw.id.length === 0) return null
   if (typeof raw.title !== "string") return null
 
-  const condition = CONDITIONS.includes(raw.condition as PublicSellerCondition)
-    ? (raw.condition as PublicSellerCondition)
-    : "fair"
+  // Keep an unrecognised/missing condition unavailable instead of substituting
+  // another valid enum value.
+  const condition = isCondition(raw.condition) ? raw.condition : undefined
 
   return {
     id: raw.id,

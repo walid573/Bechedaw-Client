@@ -1,5 +1,6 @@
 import type { ApiError, ApiSuccess } from "@/lib/api/types"
 import type { Listing } from "@/lib/types"
+import { isCondition, type Condition } from "@/lib/conditions"
 import { isSafeImageUrl } from "@/lib/utils"
 
 export const PUBLIC_SELLER_SORTS = ["newest", "price_asc", "price_desc"] as const
@@ -28,7 +29,7 @@ export interface PublicSeller {
   activeListings: number
 }
 
-export type PublicSellerCondition = "new" | "like_new" | "good" | "fair"
+export type PublicSellerCondition = Condition
 
 export interface PublicSellerListing {
   id: string
@@ -36,7 +37,8 @@ export interface PublicSellerListing {
   category: string
   price: number
   currency: string
-  condition: PublicSellerCondition
+  /** Backend condition enum value; absent when unrecognised or missing. */
+  condition?: PublicSellerCondition
   location: string
   image: string
   imageAlt: string
@@ -94,13 +96,6 @@ export async function fetchPublicSellerProfile(
   }
 }
 
-const CONDITION_LABELS: Record<PublicSellerCondition, Listing["condition"]> = {
-  new: "Like New",
-  like_new: "Like New",
-  good: "Good",
-  fair: "Used",
-}
-
 /** Maps a public seller listing DTO to the existing ListingCard model. */
 export function toListingCardModel(item: PublicSellerListing): Listing {
   const safeImages = (Array.isArray(item.images) ? item.images : []).filter(isSafeImageUrl)
@@ -111,10 +106,11 @@ export function toListingCardModel(item: PublicSellerListing): Listing {
     category: item.category,
     price: item.price,
     currency: item.currency || "BDT",
-    condition: CONDITION_LABELS[item.condition] ?? "Used",
+    condition: isCondition(item.condition) ? item.condition : undefined,
     location: item.location || "Bangladesh",
     image: primary ?? "/listing-placeholder.svg",
     imageAlt: item.imageAlt || item.title,
     images: safeImages.length > 0 ? safeImages : undefined,
+    createdAt: item.createdAt ?? undefined,
   }
 }

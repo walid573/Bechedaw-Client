@@ -25,6 +25,7 @@ import {
   type SellerListingDetail,
   type UpdateListingRequest,
 } from "@/lib/api/seller"
+import { CONDITION_OPTIONS } from "@/lib/conditions"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
 import { StatusPill } from "@/components/dashboard/status-pill"
@@ -32,13 +33,6 @@ import { StatusPill } from "@/components/dashboard/status-pill"
 const MAX_IMAGES = 5
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
-
-const CONDITION_OPTIONS: Array<{ value: SellerListingCondition; label: string }> = [
-  { value: "new", label: "New" },
-  { value: "like_new", label: "Like New" },
-  { value: "good", label: "Good" },
-  { value: "fair", label: "Used" },
-]
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"

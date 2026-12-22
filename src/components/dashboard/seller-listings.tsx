@@ -19,9 +19,9 @@ import {
 } from "lucide-react"
 import type {
   SellerListing,
-  SellerListingCondition,
   SellerListingStatus,
 } from "@/lib/api/seller"
+import { formatConditionLabel } from "@/lib/conditions"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
 import { DASHBOARD_DATA_MIN_HEIGHT } from "@/components/dashboard/dashboard-layout"
@@ -36,13 +36,6 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "sold", label: "Sold" },
   { value: "rejected", label: "Rejected" },
 ]
-
-const CONDITION_LABELS: Record<SellerListingCondition, string> = {
-  new: "New",
-  like_new: "Like new",
-  good: "Good",
-  fair: "Fair",
-}
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
@@ -93,7 +86,7 @@ function ListingCard({ listing }: { listing: SellerListing }) {
           <span className="px-1 text-charcoal/25" aria-hidden="true">
             &middot;
           </span>
-          {CONDITION_LABELS[listing.condition]}
+          {formatConditionLabel(listing.condition)}
         </p>
 
         <p className="mt-3 text-lg font-bold tracking-tight tabular-nums text-burgundy">

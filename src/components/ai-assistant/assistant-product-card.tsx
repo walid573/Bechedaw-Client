@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowUpRight, ImageIcon } from "lucide-react"
 import type { RecommendedListing } from "@/lib/api/ai"
+import { formatConditionLabel } from "@/lib/conditions"
 
 interface AssistantProductCardProps {
   listing: RecommendedListing
@@ -31,7 +32,7 @@ export function AssistantProductCard({ listing }: AssistantProductCardProps) {
         </p>
         {listing.condition && (
           <span className="mt-0.5 inline-block rounded bg-charcoal/5 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-charcoal/55">
-            {formatCondition(listing.condition)}
+            {formatConditionLabel(listing.condition)}
           </span>
         )}
       </div>
@@ -45,20 +46,4 @@ export function AssistantProductCard({ listing }: AssistantProductCardProps) {
       </Link>
     </div>
   )
-}
-
-/** Human-readable label for the backend condition enum. */
-function formatCondition(condition: string): string {
-  switch (condition) {
-    case "like_new":
-      return "Like New"
-    case "new":
-      return "New"
-    case "good":
-      return "Good"
-    case "fair":
-      return "Fair"
-    default:
-      return condition
-  }
 }

@@ -6,17 +6,54 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { useWishlist } from "@/components/wishlist-provider"
 import { UserAvatar } from "@/components/user-avatar"
 import { toast } from "@/components/ui/toast"
 import { createOrder, type ShippingAddressInput } from "@/lib/api/orders"
-import { addBuyerWishlist, removeBuyerWishlist } from "@/lib/api/buyer"
 import type { PublicSeller } from "@/lib/api/public-seller"
 import type { Listing } from "@/lib/types"
+import { formatConditionLabel } from "@/lib/conditions"
 import { formatPrice } from "@/lib/data/listings"
 import { cn, isSafeImageUrl } from "@/lib/utils"
 
 const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+const listingDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
+function formatListedDate(iso?: string | null): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? null : listingDateFormatter.format(date)
+}
+
+/**
+ * Displays the stored location without duplicating repeated comma-separated
+ * segments or appending a second ", Bangladesh" suffix.
+ */
+function formatListingLocation(location: string | null | undefined): string {
+  const raw = (location ?? "").trim()
+  if (!raw) return "Bangladesh"
+  const seen = new Set<string>()
+  const parts: string[] = []
+  for (const segment of raw.split(",")) {
+    const part = segment.trim()
+    if (!part) continue
+    const key = part.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    parts.push(part)
+  }
+  if (parts.length === 0) return "Bangladesh"
+  const base = parts.join(", ")
+  return parts.some((part) => part.toLowerCase() === "bangladesh")
+    ? base
+    : `${base}, Bangladesh`
+}
 
 /** Client mirror of the server shipping-address validation. */
 function validateShippingAddress(
@@ -122,10 +159,15 @@ function ShippingField({
 export function ListingDetailsClient({ listing, seller }: ListingDetailsClientProps) {
   const router = useRouter()
   const { user, hydrated } = useAuth()
-  const [isSaved, setIsSaved] = React.useState(false)
+  const {
+    isSaved: isListingSaved,
+    isPending: isWishlistPendingForListing,
+    toggle: toggleWishlist,
+  } = useWishlist()
+  const isSaved = isListingSaved(listing.id)
+  const isWishlistPending = isWishlistPendingForListing(listing.id)
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
   const [isCreatingOrder, setIsCreatingOrder] = React.useState(false)
-  const [isWishlistPending, setIsWishlistPending] = React.useState(false)
   const [buyError, setBuyError] = React.useState<string | null>(null)
   const [showShippingForm, setShowShippingForm] = React.useState(false)
   const [shipping, setShipping] = React.useState<ShippingAddressInput>({
@@ -157,7 +199,7 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
   }, [listing.id])
 
   async function handleToggleWishlist() {
-    if (isWishlistPending) return
+    if (!hydrated || isWishlistPending) return
     if (!isDatabaseListing) {
       toast.add({
         title: "Demo listing",
@@ -166,33 +208,13 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
       })
       return
     }
-    if (hydrated && !user) {
+    if (!user) {
       router.push(`/signin?next=${encodeURIComponent(`/listing/${listing.id}`)}`)
       return
     }
-    setIsWishlistPending(true)
-    try {
-      if (isSaved) {
-        const res = await removeBuyerWishlist(listing.id)
-        if (res.body.success) {
-          setIsSaved(false)
-          toast.add({ title: "Removed from wishlist", type: "success" })
-        }
-      } else {
-        const res = await addBuyerWishlist(listing.id)
-        if (res.body.success) {
-          setIsSaved(true)
-          toast.add({ title: "Saved to wishlist", type: "success" })
-        } else if (res.status === 409) {
-          setIsSaved(true)
-          toast.add({ title: "Already in wishlist", type: "info" })
-        } else {
-          toast.add({ title: "Wishlist error", description: res.body.message, type: "error" })
-        }
-      }
-    } finally {
-      setIsWishlistPending(false)
-    }
+    // Shared with listing cards; success/error feedback and persisted state
+    // live in the WishlistProvider.
+    await toggleWishlist(listing.id)
   }
 
   const sellerName = seller?.name ?? listing.sellerName ?? null
@@ -211,6 +233,11 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
   ].filter((part): part is string => Boolean(part))
 
   const isDatabaseListing = /^[a-f\d]{24}$/i.test(listing.id)
+  const listedDate = formatListedDate(listing.createdAt)
+  const displayLocation = formatListingLocation(listing.location)
+  const conditionLabel = listing.condition
+    ? formatConditionLabel(listing.condition)
+    : null
 
   async function handleBuyNow() {
     if (submittingRef.current || isCreatingOrder) return
@@ -325,13 +352,15 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
           />
           <button
             type="button"
-            disabled={isWishlistPending}
+            disabled={!hydrated || isWishlistPending}
+            aria-busy={isWishlistPending}
             onClick={() => void handleToggleWishlist()}
             className={cn(
-              "absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors hover:text-burgundy",
+              "absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/95 shadow-sm backdrop-blur-sm transition-colors hover:text-burgundy disabled:cursor-wait disabled:opacity-70",
               isSaved ? "text-burgundy" : "text-charcoal/60"
             )}
             aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+            aria-pressed={isSaved}
           >
             <Heart className={cn("size-4", isSaved && "fill-current")} />
           </button>
@@ -367,41 +396,27 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
         <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
           <h2 className="text-base font-bold text-charcoal mb-3">About this product</h2>
           <p className="text-sm leading-relaxed text-charcoal/70">
-            {listing.description ??
-              `${listing.title} with full storage and pristine performance. The device is in very good condition and has been carefully used. It is suitable for everyday photography, communication, entertainment, and productivity.`}
+            {listing.description?.trim() || "No description provided."}
           </p>
-          <button type="button" className="mt-3 text-xs font-semibold text-burgundy hover:underline">
-            Read More
-          </button>
         </div>
 
         {/* Product Details Table */}
         <div className="rounded-2xl border border-charcoal/10 bg-white p-6 sm:p-8 shadow-sm">
           <h2 className="text-base font-bold text-charcoal mb-4">Product Details</h2>
           <div className="divide-y divide-charcoal/10 text-sm">
-            <div className="flex py-3 justify-between">
-              <span className="text-charcoal/50 font-medium">Brand</span>
-              <span className="text-charcoal font-semibold">Apple</span>
-            </div>
-            <div className="flex py-3 justify-between">
-              <span className="text-charcoal/50 font-medium">Model</span>
-              <span className="text-charcoal font-semibold">iPhone 13</span>
-            </div>
-            <div className="flex py-3 justify-between">
-              <span className="text-charcoal/50 font-medium">Storage</span>
-              <span className="text-charcoal font-semibold">128GB</span>
-            </div>
-            <div className="flex py-3 justify-between">
-              <span className="text-charcoal/50 font-medium">Condition</span>
-              <span className="text-charcoal font-semibold">{listing.condition}</span>
-            </div>
+            {conditionLabel && (
+              <div className="flex py-3 justify-between">
+                <span className="text-charcoal/50 font-medium">Condition</span>
+                <span className="text-charcoal font-semibold">{conditionLabel}</span>
+              </div>
+            )}
             <div className="flex py-3 justify-between">
               <span className="text-charcoal/50 font-medium">Category</span>
               <span className="text-charcoal font-semibold">{listing.category}</span>
             </div>
             <div className="flex py-3 justify-between">
               <span className="text-charcoal/50 font-medium">Location</span>
-              <span className="text-charcoal font-semibold">{listing.location}</span>
+              <span className="text-charcoal font-semibold">{displayLocation}</span>
             </div>
           </div>
         </div>
@@ -429,20 +444,24 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
             <span className="text-3xl sm:text-4xl font-extrabold text-burgundy">
               {formatPrice(listing.price, listing.currency)}
             </span>
-            <span className="inline-flex items-center rounded-md bg-burgundy/5 px-2.5 py-1 text-xs font-semibold text-burgundy border border-burgundy/15">
-              {listing.condition}
-            </span>
+            {conditionLabel && (
+              <span className="inline-flex items-center rounded-md bg-burgundy/5 px-2.5 py-1 text-xs font-semibold text-burgundy border border-burgundy/15">
+                {conditionLabel}
+              </span>
+            )}
           </div>
 
           <div className="space-y-2.5 text-xs text-charcoal/60 mb-6 pb-6 border-b border-charcoal/10">
             <div className="flex items-center gap-2">
               <MapPin className="size-4 text-burgundy shrink-0" />
-              <span>{listing.location}, Bangladesh</span>
+              <span>{displayLocation}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Clock className="size-4 text-burgundy shrink-0" />
-              <span>Recently Listed</span>
-            </div>
+            {listedDate && (
+              <div className="flex items-center gap-2">
+                <Clock className="size-4 text-burgundy shrink-0" />
+                <span>Listed {listedDate}</span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -573,9 +592,11 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
             )}
             <button
               type="button"
-              disabled={isWishlistPending}
+              disabled={!hydrated || isWishlistPending}
+              aria-busy={isWishlistPending}
+              aria-pressed={isSaved}
               onClick={() => void handleToggleWishlist()}
-              className="w-full flex items-center justify-center gap-2 py-3.5 border border-charcoal/15 bg-white text-charcoal font-semibold rounded-xl hover:bg-charcoal/5 transition-colors disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-3.5 border border-charcoal/15 bg-white text-charcoal font-semibold rounded-xl hover:bg-charcoal/5 transition-colors disabled:cursor-wait disabled:opacity-60"
             >
               {isSaved ? "Saved in Wishlist" : "Add to Wishlist"}{" "}
               <Heart className={cn("size-4", isSaved && "fill-current text-burgundy")} />

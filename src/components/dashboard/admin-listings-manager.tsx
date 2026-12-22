@@ -22,6 +22,7 @@ import {
   type AdminListingStatus,
   type AdminListingsCounts,
 } from "@/lib/api/admin"
+import { formatConditionLabel } from "@/lib/conditions"
 import { cn } from "@/lib/utils"
 
 import {
@@ -48,19 +49,6 @@ function formatDate(iso: string | null): string {
 
 function formatBdt(amount: number): string {
   return `৳${Number(amount || 0).toLocaleString("en-IN")}`
-}
-
-function conditionLabel(condition: AdminListingItem["condition"]): string {
-  switch (condition) {
-    case "new":
-      return "New"
-    case "like_new":
-      return "Like New"
-    case "good":
-      return "Good"
-    case "fair":
-      return "Fair"
-  }
 }
 
 function ListingStatusBadge({ status }: { status: AdminListingStatus }) {
@@ -740,7 +728,7 @@ export function AdminListingsManager() {
               <div>
                 <dt className="text-[#8B8585]">Condition</dt>
                 <dd className="mt-1 font-semibold text-charcoal">
-                  {conditionLabel(detailListing.condition)}
+                  {formatConditionLabel(detailListing.condition)}
                 </dd>
               </div>
               <div>

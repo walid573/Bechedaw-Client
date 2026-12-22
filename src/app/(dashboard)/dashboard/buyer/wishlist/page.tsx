@@ -1,74 +1,22 @@
 "use client"
 
-import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { AlertCircle, Heart, RefreshCw, Trash2 } from "lucide-react"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
 import { DashboardCardSkeleton } from "@/components/dashboard/dashboard-layout"
-import { toast } from "@/components/ui/toast"
-import {
-  getBuyerWishlist,
-  removeBuyerWishlist,
-  type WishlistItem,
-} from "@/lib/api/buyer"
+import { useWishlist } from "@/components/wishlist-provider"
 import { formatPrice } from "@/lib/data/listings"
 
 export default function BuyerWishlistPage() {
-  const [items, setItems] = React.useState<WishlistItem[]>([])
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
-  const [removingId, setRemovingId] = React.useState<string | null>(null)
-  const [reloadNonce, setReloadNonce] = React.useState(0)
-
-  React.useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      const res = await getBuyerWishlist()
-      if (cancelled) return
-
-      if (!res.body.success) {
-        setError(res.body.message)
-        setLoading(false)
-        return
-      }
-
-      setItems(res.body.data)
-      setError(null)
-      setLoading(false)
-    }
-
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [reloadNonce])
+  const { items, status, error, remove, isPending, refresh } = useWishlist()
+  const loading = status === "idle" || status === "loading"
 
   async function handleRemove(listingId: string) {
-    if (removingId) return
-    setRemovingId(listingId)
-
-    try {
-      const res = await removeBuyerWishlist(listingId)
-      if (!res.body.success) {
-        toast.add({
-          title: "Couldn't remove item",
-          description: res.body.message,
-          type: "error",
-        })
-        return
-      }
-
-      setItems((prev) => prev.filter((item) => item.id !== listingId))
-      toast.add({
-        title: "Removed from wishlist",
-        description: "The listing has been removed from your saved items.",
-        type: "success",
-      })
-    } finally {
-      setRemovingId(null)
-    }
+    if (isPending(listingId)) return
+    // Shared removal updates the cards/details state and surfaces success or
+    // failure feedback (errors are never silently ignored).
+    await remove(listingId)
   }
 
   return (
@@ -92,7 +40,7 @@ export default function BuyerWishlistPage() {
 
       {loading ? (
         <DashboardCardSkeleton count={3} cardClassName="h-72 animate-pulse rounded-2xl border border-charcoal/10 bg-white/80" />
-      ) : error ? (
+      ) : status === "error" ? (
         <div
           role="alert"
           className="mt-6 rounded-2xl border border-burgundy/15 bg-white p-8 text-center shadow-xs"
@@ -101,13 +49,12 @@ export default function BuyerWishlistPage() {
           <p className="mt-3 text-sm font-bold text-charcoal">
             Couldn&apos;t load your wishlist
           </p>
-          <p className="mt-1 text-xs text-charcoal/60">{error}</p>
+          <p className="mt-1 text-xs text-charcoal/60">
+            {error ?? "We couldn't load your wishlist. Please try again."}
+          </p>
           <button
             type="button"
-            onClick={() => {
-              setLoading(true)
-              setReloadNonce((n) => n + 1)
-            }}
+            onClick={() => void refresh()}
             className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-burgundy px-4 text-xs font-semibold text-white hover:bg-burgundy/90"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -178,10 +125,11 @@ export default function BuyerWishlistPage() {
                   </Link>
                   <button
                     type="button"
-                    disabled={removingId === item.id}
+                    disabled={isPending(item.id)}
+                    aria-busy={isPending(item.id)}
                     onClick={() => void handleRemove(item.id)}
                     aria-label={`Remove ${item.title} from wishlist`}
-                    className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-charcoal/15 px-3 text-xs font-semibold text-charcoal/70 hover:bg-warm-ivory hover:text-burgundy disabled:opacity-50"
+                    className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-charcoal/15 px-3 text-xs font-semibold text-charcoal/70 hover:bg-warm-ivory hover:text-burgundy disabled:cursor-wait disabled:opacity-50"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                     Remove

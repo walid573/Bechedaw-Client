@@ -3,8 +3,12 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Heart } from "lucide-react"
+import { useAuth } from "@/components/auth-provider"
+import { useWishlist } from "@/components/wishlist-provider"
 import type { Listing } from "@/lib/types"
+import { formatConditionLabel } from "@/lib/conditions"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
 
@@ -13,7 +17,22 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
-  const [isSaved, setIsSaved] = React.useState(false)
+  const router = useRouter()
+  const { user, hydrated } = useAuth()
+  const { isSaved, isPending, toggle } = useWishlist()
+  const saved = isSaved(listing.id)
+  const pending = isPending(listing.id)
+
+  async function handleToggleWishlist(event: React.MouseEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!hydrated || pending) return
+    if (!user) {
+      router.push(`/signin?next=${encodeURIComponent(`/listing/${listing.id}`)}`)
+      return
+    }
+    await toggle(listing.id)
+  }
 
   return (
     <article className="group relative overflow-hidden rounded-xl border border-charcoal/5 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
@@ -48,7 +67,12 @@ export function ListingCard({ listing }: ListingCardProps) {
             {formatPrice(listing.price, listing.currency)}
           </p>
           <p className="mt-1 text-[10px] text-charcoal/45">
-            {listing.condition} <span className="mx-1">&middot;</span>{" "}
+            {listing.condition && (
+              <>
+                {formatConditionLabel(listing.condition)}
+                <span className="mx-1">&middot;</span>
+              </>
+            )}
             {listing.location}
           </p>
         </div>
@@ -57,18 +81,20 @@ export function ListingCard({ listing }: ListingCardProps) {
       {/* Save / wishlist button */}
       <button
         type="button"
-        onClick={() => setIsSaved((saved) => !saved)}
+        onClick={(event) => void handleToggleWishlist(event)}
+        disabled={!hydrated || pending}
+        aria-busy={pending}
         className={cn(
-          "absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-white/95 shadow-sm transition-colors hover:text-burgundy",
-          isSaved
+          "absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-white/95 shadow-sm transition-colors hover:text-burgundy disabled:cursor-wait disabled:opacity-70",
+          saved
             ? "text-burgundy"
             : "text-charcoal/45 hover:text-burgundy"
         )}
-        aria-label={isSaved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`}
-        aria-pressed={isSaved}
+        aria-label={saved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`}
+        aria-pressed={saved}
       >
         <Heart
-          className={cn("size-3.5", isSaved && "fill-current")}
+          className={cn("size-3.5", saved && "fill-current")}
           aria-hidden="true"
         />
       </button>

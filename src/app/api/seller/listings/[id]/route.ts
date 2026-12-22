@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
 import { backendRequest } from "@/lib/api/server"
 import type { SellerListingDetail } from "@/lib/api/seller"
+import { isCondition } from "@/lib/conditions"
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
-const CONDITIONS = ["new", "like_new", "good", "fair"] as const
 const MAX_IMAGES = 10
 const MAX_URL_LENGTH = 2048
 
@@ -62,7 +62,7 @@ function buildPayload(
     payload.categoryId = input.categoryId
   }
   if (input.condition !== undefined) {
-    if (!CONDITIONS.includes(input.condition as (typeof CONDITIONS)[number])) {
+    if (!isCondition(input.condition)) {
       return { ok: false, message: "Invalid condition." }
     }
     payload.condition = input.condition

@@ -1,4 +1,5 @@
 import type { Listing } from "@/lib/types"
+import { isCondition } from "@/lib/conditions"
 import { isSafeImageUrl } from "@/lib/utils"
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
@@ -11,13 +12,6 @@ export const API_BASE = (
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 
-export const CONDITION_LABELS: Record<string, Listing["condition"]> = {
-  new: "Like New",
-  like_new: "Like New",
-  good: "Good",
-  fair: "Used",
-}
-
 export interface PublicListingRecord {
   id?: unknown
   _id?: unknown
@@ -29,6 +23,7 @@ export interface PublicListingRecord {
   location?: unknown
   status?: unknown
   images?: unknown
+  createdAt?: unknown
   category?: { name?: unknown } | null
   categoryId?: { name?: unknown; slug?: unknown } | string | null
   seller?: { name?: unknown; image?: unknown } | null
@@ -64,8 +59,13 @@ export function normalizePublicListing(record: PublicListingRecord): Listing | n
       ? (asString(record.categoryId.slug) ?? undefined)
       : undefined
 
-  const conditionKey = asString(record.condition) ?? ""
-  const condition = CONDITION_LABELS[conditionKey] ?? "Used"
+  // Preserve only a valid backend enum value. Missing or invalid conditions
+  // stay unavailable (undefined) rather than being substituted with another
+  // valid condition such as "fair".
+  const conditionKey = asString(record.condition)
+  const condition: Listing["condition"] = isCondition(conditionKey)
+    ? conditionKey
+    : undefined
 
   const populatedSeller =
     typeof record.sellerId === "object" && record.sellerId !== null ? record.sellerId : null
@@ -87,6 +87,7 @@ export function normalizePublicListing(record: PublicListingRecord): Listing | n
     imageAlt: title,
     images: images.length > 0 ? images : undefined,
     description: asString(record.description) ?? undefined,
+    createdAt: asString(record.createdAt) ?? undefined,
     sellerId: sellerId ?? undefined,
     sellerName: sellerName ?? undefined,
     sellerImage: sellerImage ?? undefined,

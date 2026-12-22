@@ -163,32 +163,34 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="bg-burgundy text-white" aria-labelledby="about-cta-heading">
-        <div className="container-custom flex flex-col gap-6 py-14 md:flex-row md:items-center md:justify-between lg:py-16">
-          <div>
-            <h2
-              id="about-cta-heading"
-              className="text-2xl font-bold tracking-tight sm:text-3xl"
-            >
-              Ready to find your next good thing?
-            </h2>
-            <p className="mt-2 max-w-xl text-base leading-7 text-white/80">
-              Browse what the community is passing on, or list something you no longer need.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/browse"
-              className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
-            >
-              Browse listings
-            </Link>
-            <Link
-              href="/contact"
-              className="inline-flex h-12 items-center justify-center rounded-full bg-white/10 px-6 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
-            >
-              Contact us
-            </Link>
+      <section className="bg-warm-ivory pb-14 lg:pb-20" aria-labelledby="about-cta-heading">
+        <div className="container-custom">
+          <div className="flex flex-col gap-6 rounded-2xl bg-burgundy px-6 py-10 text-white sm:px-10 sm:py-12 md:flex-row md:items-center md:justify-between lg:py-14">
+            <div>
+              <h2
+                id="about-cta-heading"
+                className="text-2xl font-bold tracking-tight sm:text-3xl"
+              >
+                Ready to find your next good thing?
+              </h2>
+              <p className="mt-2 max-w-xl text-base leading-7 text-white/80">
+                Browse what the community is passing on, or list something you no longer need.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/browse"
+                className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+              >
+                Browse listings
+              </Link>
+              <Link
+                href="/contact"
+                className="inline-flex h-12 items-center justify-center rounded-full bg-white/10 px-6 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+              >
+                Contact us
+              </Link>
+            </div>
           </div>
         </div>
       </section>
