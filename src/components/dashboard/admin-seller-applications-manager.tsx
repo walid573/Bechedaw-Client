@@ -20,6 +20,11 @@ import {
   type AdminSellerApplicationsCounts,
   type SellerApplicationStatus,
 } from "@/lib/api/admin"
+import {
+  adminVerificationDocumentUrl,
+  documentTypeLabel,
+  formatDocumentSize,
+} from "@/lib/api/seller-document"
 import { cn } from "@/lib/utils"
 
 import {
@@ -538,6 +543,37 @@ export function AdminSellerApplicationsManager() {
                 </div>
               )}
             </dl>
+
+            {/* Private verification document (admin-only download) */}
+            <div className="mt-3 rounded-xl border border-[#F3E7E2] bg-white p-3.5 text-xs">
+              {activeApp.verificationDocument ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-charcoal">Verification Document (NID)</p>
+                    <p className="mt-0.5 text-[#8B8585]">
+                      {documentTypeLabel(activeApp.verificationDocument.contentType)} ·{" "}
+                      {formatDocumentSize(activeApp.verificationDocument.sizeBytes)} · Uploaded{" "}
+                      {formatDate(activeApp.verificationDocument.uploadedAt)}
+                    </p>
+                  </div>
+                  <a
+                    href={adminVerificationDocumentUrl(activeApp.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      "inline-flex h-8 items-center rounded-lg border border-[#E8DCD7] bg-white px-3 font-semibold text-charcoal hover:border-burgundy/30 hover:bg-warm-ivory",
+                      focusRing,
+                    )}
+                  >
+                    Download document
+                  </a>
+                </div>
+              ) : (
+                <p className="text-[#8B8585]">
+                  No verification document was uploaded with this application.
+                </p>
+              )}
+            </div>
 
             {/* Moderation Actions for Pending Applications */}
             {activeApp.status === "pending" && moderationMode === "idle" && (

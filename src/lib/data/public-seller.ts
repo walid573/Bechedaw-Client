@@ -45,6 +45,9 @@ function normalizeSeller(raw: unknown): PublicSeller | null {
     city: typeof raw.city === "string" ? raw.city : "",
     location: typeof raw.location === "string" ? raw.location : "Bangladesh",
     bio: typeof raw.bio === "string" ? raw.bio : "",
+    businessName: typeof raw.businessName === "string" ? raw.businessName : "",
+    businessDescription:
+      typeof raw.businessDescription === "string" ? raw.businessDescription : "",
     sellerStatus: "approved",
     memberSince: typeof raw.memberSince === "string" ? raw.memberSince : null,
     activeListings:

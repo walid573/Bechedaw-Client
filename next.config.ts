@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // partialPrefetching: true,
   reactCompiler: true,
   images: {
+    // Self-hosted placeholder/category SVGs are served through next/image;
+    // remote hosts remain restricted by remotePatterns below.
+    dangerouslyAllowSVG: true,
     remotePatterns: [
       {
         protocol: "https",

@@ -11,11 +11,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { user, hydrated } = useAuth()
 
   const role = user?.role ?? null
+  const sellerStatus = user?.sellerStatus ?? null
   const home = role ? DASHBOARD_HOME[role] : null
-  const isDashboardRoot = pathname === "/dashboard"
+  const normalizedPath =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
+  const isDashboardRoot = normalizedPath === "/dashboard"
+  // Pending/rejected seller applicants (role `user`, or legacy non-approved
+  // `seller` accounts) have no seller dashboard data yet. They get the
+  // dedicated application status experience at `/dashboard/seller`; deeper
+  // seller routes redirect there instead of showing a generic dashboard error.
+  const isSellerApplicant =
+    (role === "user" || role === "seller") &&
+    (sellerStatus === "pending" || sellerStatus === "rejected")
+  const isSellerStatusRoute = normalizedPath === "/dashboard/seller"
+  const isSellerSubRoute = normalizedPath.startsWith("/dashboard/seller/")
   // Each role may only open its own dashboard section (admins → /dashboard/admin, etc.).
-  const inOwnSection = home !== null && (pathname === home || pathname.startsWith(`${home}/`))
-  const canAccessSection = isDashboardRoot || inOwnSection
+  const inOwnSection =
+    home !== null &&
+    (normalizedPath === home || normalizedPath.startsWith(`${home}/`))
+  const canAccessSection =
+    (isDashboardRoot ||
+      inOwnSection ||
+      (isSellerApplicant && isSellerStatusRoute)) &&
+    !(isSellerApplicant && isSellerSubRoute)
 
   React.useEffect(() => {
     if (!hydrated) return
@@ -25,13 +43,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return
     }
 
+    // Keep account switching role-safe: a pending/rejected applicant's other
+    // seller sub-routes always resolve to the status page.
+    if (isSellerApplicant && isSellerSubRoute) {
+      router.replace("/dashboard/seller")
+      return
+    }
+
     // `/dashboard` is the neutral role-resolver route. Every other path outside
     // the user's own section is a real cross-role access attempt: send them to
     // the dedicated 403 page. Backend RBAC still rejects every cross-role API call.
-    if (!isDashboardRoot && !inOwnSection) {
+    if (
+      !isDashboardRoot &&
+      !inOwnSection &&
+      !(isSellerApplicant && isSellerStatusRoute)
+    ) {
       router.replace("/unauthorized")
     }
-  }, [hydrated, role, isDashboardRoot, inOwnSection, router])
+  }, [hydrated, role, isDashboardRoot, inOwnSection, isSellerApplicant, isSellerStatusRoute, isSellerSubRoute, router])
 
   if (!hydrated || !user || !canAccessSection) {
     return (

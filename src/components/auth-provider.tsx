@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import type { AppUser } from "@/lib/types"
+import type { SignupIntent } from "@/lib/auth"
 import { authClient } from "@/lib/auth-client"
 import {
   fetchMarketplaceProfile,
@@ -11,12 +12,23 @@ import {
 } from "@/lib/auth-profile"
 
 export type AuthResult = { ok: true } | { ok: false; error: string }
+export type { SignupIntent }
 
 interface AuthContextValue {
   user: AppUser | null
   hydrated: boolean
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
-  signup: (name: string, email: string, password: string) => Promise<AuthResult>
+  /**
+   * `intent` is an onboarding destination hint ("buy" | "sell"). It is never
+   * sent to BetterAuth as a role: the server always creates `role: "user"` and
+   * `sellerStatus: "none"` for both intents.
+   */
+  signup: (
+    name: string,
+    email: string,
+    password: string,
+    intent?: SignupIntent,
+  ) => Promise<AuthResult>
   logout: () => Promise<AuthResult>
   refreshProfile: () => Promise<MarketplaceProfile | null>
 }
@@ -33,7 +45,12 @@ function authErrorMessage(error: { code?: string; message?: string } | null): st
     case "PASSWORD_TOO_SHORT":
       return "Password must be at least 8 characters."
     case "PASSWORD_TOO_LONG":
-      return "Password is too long."
+      return "Password must be 128 characters or fewer."
+    case "PASSWORD_POLICY_VIOLATION":
+      return (
+        error.message?.trim() ||
+        "Password must be at least 8 characters and include at least one uppercase and one lowercase letter."
+      )
     case "INVALID_EMAIL":
       return "Enter a valid email address."
     default:
@@ -142,7 +159,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function signup(name: string, email: string, password: string): Promise<AuthResult> {
+  async function signup(
+    name: string,
+    email: string,
+    password: string,
+    intent: SignupIntent = "buy",
+  ): Promise<AuthResult> {
+    // The onboarding intent only decides where the client navigates after
+    // signup. It is deliberately never sent to BetterAuth; the server creates
+    // a normal marketplace buyer (`role: "user"`, `sellerStatus: "none"`)
+    // regardless of intent and ignores any client role attempt.
+    void intent
     clearProfileState()
     try {
       const { error } = await authClient.signUp.email({

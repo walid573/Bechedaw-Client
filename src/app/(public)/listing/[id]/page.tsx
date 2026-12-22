@@ -74,7 +74,7 @@ export default async function ListingPage({ params }: PageProps) {
             Browse Listings
           </Link>
           <span aria-hidden="true">/</span>
-          <Link href={`/browse?category=${encodeURIComponent(listing.category)}`} className="hover:text-burgundy transition-colors">
+          <Link href={`/browse?category=${encodeURIComponent(listing.categorySlug ?? listing.category)}`} className="hover:text-burgundy transition-colors">
             {listing.category}
           </Link>
           <span aria-hidden="true">/</span>

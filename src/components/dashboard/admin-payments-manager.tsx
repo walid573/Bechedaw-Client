@@ -12,19 +12,24 @@ import {
   ChevronRight,
   Clock3,
   CreditCard,
+  Loader2,
   Package,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
+  AdminApiError,
   fetchAdminPayments,
+  refundAdminPayment,
   type AdminPaymentItem,
   type AdminPaymentStatus,
   type AdminPaymentProvider,
   type AdminOrderStatus,
+  type AdminRefundStatus,
   type AdminPaymentsResponse,
 } from "@/lib/api/admin"
 
@@ -40,13 +45,20 @@ type OrderStatus = AdminOrderStatus
 /** One live row from `GET /api/v1/admin/payments` (admin DTO). */
 type PaymentRow = AdminPaymentItem
 
-const STATUS_TABS: Array<{ label: string; value: PaymentStatus | "" }> = [
-  { label: "All Transactions", value: "" },
-  { label: "Paid", value: "paid" },
-  { label: "Pending", value: "pending" },
-  { label: "Failed", value: "failed" },
-  { label: "Expired", value: "expired" },
-  { label: "Refunded", value: "refunded" },
+type StatusTab =
+  | { label: string; kind: "status"; value: PaymentStatus | "" }
+  | { label: string; kind: "manual_review"; value: "" }
+  | { label: string; kind: "refund_processing"; value: "" }
+
+const STATUS_TABS: StatusTab[] = [
+  { label: "All Payments", kind: "status", value: "" },
+  { label: "Paid", kind: "status", value: "paid" },
+  { label: "Pending", kind: "status", value: "pending" },
+  { label: "Failed", kind: "status", value: "failed" },
+  { label: "Expired", kind: "status", value: "expired" },
+  { label: "Refunded", kind: "status", value: "refunded" },
+  { label: "Manual Review", kind: "manual_review", value: "" },
+  { label: "Refund Processing", kind: "refund_processing", value: "" },
 ]
 
 const focusRing =
@@ -115,9 +127,62 @@ function ManualReviewBadge({ required }: { required: boolean }) {
   )
 }
 
+function RefundStatusBadge({ status }: { status: AdminRefundStatus }) {
+  if (status === "none") {
+    return <span className="text-xs text-[#8B8585]">—</span>
+  }
+  if (status === "processing") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+        <Clock3 className="size-3" aria-hidden="true" />
+        Processing
+      </span>
+    )
+  }
+  if (status === "succeeded") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+        Refunded
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
+      Failed
+    </span>
+  )
+}
+
+function OrderStatusBadge({ status }: { status: OrderStatus | null | undefined }) {
+  if (!status) return <span className="text-xs text-[#8B8585]">—</span>
+  const closed = status === "cancelled" || status === "refunded"
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+        closed
+          ? "border-red-200 bg-red-50 text-red-700"
+          : status === "delivered"
+            ? "border-emerald-200 bg-emerald-50/70 text-emerald-700"
+            : "border-[#F1D4CA] bg-[#FDF1EC] text-burgundy",
+      )}
+    >
+      {status}
+    </span>
+  )
+}
+
+function refundActionLabel(payment: PaymentRow): string {
+  if (payment.refundStatus === "processing") return "Retry Refund Reconciliation"
+  if (payment.refundStatus === "failed") return "Retry Refund"
+  return "Refund Payment"
+}
+
 export function AdminPaymentsManager() {
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState<PaymentStatus | "">("")
+  const [manualReviewFilter, setManualReviewFilter] = React.useState<"true" | "">("")
+  const [refundProcessingFilter, setRefundProcessingFilter] = React.useState(false)
   const [providerFilter, setProviderFilter] = React.useState<PaymentProvider | "">("")
   const [dateRange, setDateRange] = React.useState<"all" | "7d" | "30d" | "90d">("all")
   const [sortOrder, setSortOrder] = React.useState<"newest" | "oldest">("newest")
@@ -132,13 +197,88 @@ export function AdminPaymentsManager() {
   const [reviewItems, setReviewItems] = React.useState<PaymentRow[]>([])
   const [selectedPayment, setSelectedPayment] = React.useState<PaymentRow | null>(null)
 
+  // Refund action state (confirmation dialog + safe result reporting).
+  const [refundTarget, setRefundTarget] = React.useState<PaymentRow | null>(null)
+  const [refunding, setRefunding] = React.useState(false)
+  const [refundError, setRefundError] = React.useState<string | null>(null)
+  const [refundNotice, setRefundNotice] = React.useState<string | null>(null)
+
   const detailDialogRef = React.useRef<HTMLDivElement | null>(null)
   const lastFocusedRef = React.useRef<HTMLElement | null>(null)
   const requestIdRef = React.useRef(0)
 
   function openPaymentDetails(payment: PaymentRow) {
     lastFocusedRef.current = document.activeElement as HTMLElement | null
+    setRefundError(null)
+    setRefundNotice(null)
+    setRefundTarget(null)
     setSelectedPayment(payment)
+  }
+
+  function selectTab(tab: StatusTab) {
+    if (tab.kind === "status") {
+      setStatusFilter(tab.value)
+      setManualReviewFilter("")
+      setRefundProcessingFilter(false)
+    } else if (tab.kind === "manual_review") {
+      setStatusFilter("")
+      setManualReviewFilter("true")
+      setRefundProcessingFilter(false)
+    } else {
+      setStatusFilter("")
+      setManualReviewFilter("")
+      setRefundProcessingFilter(true)
+    }
+    setPage(1)
+  }
+
+  function isTabActive(tab: StatusTab): boolean {
+    if (tab.kind === "status") {
+      return statusFilter === tab.value && manualReviewFilter === "" && !refundProcessingFilter
+    }
+    if (tab.kind === "manual_review") {
+      return manualReviewFilter === "true" && statusFilter === "" && !refundProcessingFilter
+    }
+    return refundProcessingFilter && statusFilter === "" && manualReviewFilter === ""
+  }
+
+  function handleStatusSelectChange(value: PaymentStatus | "") {
+    setStatusFilter(value)
+    setManualReviewFilter("")
+    setRefundProcessingFilter(false)
+    setPage(1)
+  }
+
+  async function handleConfirmRefund() {
+    if (!refundTarget || refunding) return
+    setRefunding(true)
+    setRefundError(null)
+    try {
+      const result = await refundAdminPayment(refundTarget.id)
+      setSelectedPayment(result.payment)
+      setItems((prev) =>
+        prev.map((payment) => (payment.id === result.payment.id ? result.payment : payment)),
+      )
+      setReviewItems((prev) => {
+        const updated = prev.map((payment) =>
+          payment.id === result.payment.id ? result.payment : payment,
+        )
+        return result.payment.requiresManualReview
+          ? updated
+          : updated.filter((payment) => payment.id !== result.payment.id)
+      })
+      setRefundTarget(null)
+      setRefundNotice(result.message)
+      void load({ quiet: true })
+    } catch (err) {
+      setRefundError(
+        err instanceof AdminApiError
+          ? err.message
+          : "Could not process the refund. Please try again.",
+      )
+    } finally {
+      setRefunding(false)
+    }
   }
 
   // Production-ready dialog behaviour: lock background scroll, move focus
@@ -178,6 +318,8 @@ export function AdminPaymentsManager() {
           search,
           status: statusFilter,
           provider: providerFilter,
+          refundStatus: refundProcessingFilter ? "processing" : "",
+          requiresManualReview: manualReviewFilter,
           dateRange,
           sort: sortOrder,
           page,
@@ -210,7 +352,7 @@ export function AdminPaymentsManager() {
         }
       }
     },
-    [search, statusFilter, providerFilter, dateRange, sortOrder, page, pageSize],
+    [search, statusFilter, manualReviewFilter, refundProcessingFilter, providerFilter, dateRange, sortOrder, page, pageSize],
   )
 
   // Debounced reload whenever filters, sort, page or page size change.
@@ -233,6 +375,10 @@ export function AdminPaymentsManager() {
       pendingAmount: counts?.totals.pending ?? 0,
       failed: counts?.failed ?? 0,
       failedAmount: counts?.totals.failed ?? 0,
+      refunded: counts?.refunded ?? 0,
+      refundedAmount: counts?.totals.refunded ?? 0,
+      refundProcessing: counts?.refundProcessing ?? 0,
+      manualReview: counts?.requiresManualReview ?? 0,
     }),
     [counts],
   )
@@ -246,6 +392,8 @@ export function AdminPaymentsManager() {
   const hasActiveFilters =
     search.trim() !== "" ||
     statusFilter !== "" ||
+    manualReviewFilter !== "" ||
+    refundProcessingFilter ||
     providerFilter !== "" ||
     dateRange !== "all" ||
     sortOrder !== "newest"
@@ -253,6 +401,8 @@ export function AdminPaymentsManager() {
   function handleClearFilters() {
     setSearch("")
     setStatusFilter("")
+    setManualReviewFilter("")
+    setRefundProcessingFilter(false)
     setProviderFilter("")
     setDateRange("all")
     setSortOrder("newest")
@@ -341,7 +491,8 @@ export function AdminPaymentsManager() {
               {kpis.successful}
             </p>
             <p className="mt-1 text-[11px] text-[#8B8585]">
-              {formatBdt(kpis.successfulAmount)} settled
+              {formatBdt(kpis.successfulAmount)} net retained ·{" "}
+              {formatBdt(kpis.refundedAmount)} refunded
             </p>
           </div>
 
@@ -387,17 +538,22 @@ export function AdminPaymentsManager() {
       <section aria-label="Payment status tabs">
         <div className="flex flex-wrap items-center gap-2">
           {STATUS_TABS.map((tab) => {
-            const active = statusFilter === tab.value
+            const active = isTabActive(tab)
+            const countBadge =
+              tab.kind === "manual_review"
+                ? kpis.manualReview
+                : tab.kind === "refund_processing"
+                  ? kpis.refundProcessing
+                  : tab.kind === "status" && tab.value === "refunded"
+                    ? kpis.refunded
+                    : null
             return (
               <button
                 key={tab.label}
                 type="button"
-                onClick={() => {
-                  setStatusFilter(tab.value)
-                  setPage(1)
-                }}
+                onClick={() => selectTab(tab)}
                 className={cn(
-                  "h-9 rounded-full px-4 text-xs font-semibold transition-colors",
+                  "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors",
                   focusRing,
                   active
                     ? "bg-burgundy text-white shadow-sm"
@@ -405,6 +561,16 @@ export function AdminPaymentsManager() {
                 )}
               >
                 {tab.label}
+                {countBadge !== null && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                      active ? "bg-white/20 text-white" : "bg-warm-ivory text-burgundy",
+                    )}
+                  >
+                    {countBadge}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -438,8 +604,7 @@ export function AdminPaymentsManager() {
           <select
             value={statusFilter}
             onChange={(e) => {
-              setStatusFilter(e.target.value as PaymentStatus | "")
-              setPage(1)
+              handleStatusSelectChange(e.target.value as PaymentStatus | "")
             }}
             aria-label="Filter by payment status"
             className={cn(
@@ -537,7 +702,8 @@ export function AdminPaymentsManager() {
                 Manual Review Queue
               </h2>
               <p className="mt-0.5 text-[11px] text-[#8B8585]">
-                Inspection only — gateway webhooks remain authoritative for confirmation.
+                Inspect flagged payments and initiate a full Stripe refund where eligible.
+                Gateway webhooks remain authoritative for refund confirmation.
               </p>
             </div>
           </div>
@@ -567,8 +733,18 @@ export function AdminPaymentsManager() {
                   </div>
                   <PaymentStatusBadge status={payment.status} />
                 </div>
-                <p className="mt-2 text-sm font-bold text-charcoal">{formatBdt(payment.amount)}</p>
-                <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#8B8585]">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-bold text-charcoal">
+                    {formatBdt(payment.amount)}{" "}
+                    <span className="text-[11px] font-normal text-[#8B8585]">
+                      {payment.currency}
+                    </span>
+                  </p>
+                  {payment.refundStatus !== "none" && (
+                    <RefundStatusBadge status={payment.refundStatus} />
+                  )}
+                </div>
+                <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-[#8B8585]">
                   {payment.manualReviewReason ?? "Reason not recorded."}
                 </p>
                 <button
@@ -647,17 +823,20 @@ export function AdminPaymentsManager() {
           <div className="overflow-hidden rounded-2xl border border-[#EFE2DC] bg-white shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[1120px] border-collapse text-left">
+              <table className="w-full min-w-[1560px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#F3E7E2] text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
                     <th className="px-5 py-3.5">Payment ID</th>
                     <th className="px-4 py-3.5">Order Number</th>
                     <th className="px-4 py-3.5">Buyer</th>
+                    <th className="px-4 py-3.5">Seller</th>
                     <th className="px-4 py-3.5">Amount</th>
-                    <th className="px-4 py-3.5">Currency</th>
-                    <th className="px-4 py-3.5">Provider</th>
                     <th className="px-4 py-3.5">Payment Status</th>
-                    <th className="px-4 py-3.5">Transaction Date</th>
+                    <th className="px-4 py-3.5">Order Status</th>
+                    <th className="px-4 py-3.5">Refund Status</th>
+                    <th className="px-4 py-3.5">Created</th>
+                    <th className="px-4 py-3.5">Paid</th>
+                    <th className="px-4 py-3.5">Refunded</th>
                     <th className="px-4 py-3.5">Manual Review</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -674,23 +853,32 @@ export function AdminPaymentsManager() {
                       <td className="px-4 py-3.5 text-xs text-charcoal">
                         {payment.buyer?.name ?? "—"}
                       </td>
-                      <td className="px-4 py-3.5 text-xs font-bold text-charcoal">
-                        {formatBdt(payment.amount)}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-[#8B8585]">
-                        {payment.currency}
-                      </td>
                       <td className="px-4 py-3.5 text-xs text-charcoal">
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EFE2DC] bg-white px-2 py-1 text-[11px] font-semibold capitalize text-charcoal/80">
-                          <CreditCard className="size-3 text-burgundy" aria-hidden="true" />
-                          {payment.provider}
+                        {payment.seller?.name ?? "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs font-bold text-charcoal">
+                        {formatBdt(payment.amount)}{" "}
+                        <span className="text-[10px] font-normal text-[#8B8585]">
+                          {payment.currency}
                         </span>
                       </td>
                       <td className="px-4 py-3.5">
                         <PaymentStatusBadge status={payment.status} />
                       </td>
+                      <td className="px-4 py-3.5">
+                        <OrderStatusBadge status={payment.order?.orderStatus} />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <RefundStatusBadge status={payment.refundStatus} />
+                      </td>
                       <td className="px-4 py-3.5 text-xs text-[#8B8585]">
                         {formatDate(payment.createdAt)}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#8B8585]">
+                        {formatDate(payment.paidAt)}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#8B8585]">
+                        {formatDate(payment.refundedAt)}
                       </td>
                       <td className="px-4 py-3.5">
                         <ManualReviewBadge required={payment.requiresManualReview} />
@@ -727,10 +915,21 @@ export function AdminPaymentsManager() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8B8585]">
                     <span>
-                      Buyer: <strong className="text-charcoal">{payment.buyer?.name ?? "—"}</strong> ·{" "}
-                      <span className="capitalize">{payment.provider}</span>
+                      Buyer: <strong className="text-charcoal">{payment.buyer?.name ?? "—"}</strong> ·
+                      Seller: <strong className="text-charcoal">{payment.seller?.name ?? "—"}</strong>
                     </span>
-                    <ManualReviewBadge required={payment.requiresManualReview} />
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <PaymentStatusBadge status={payment.status} />
+                      <RefundStatusBadge status={payment.refundStatus} />
+                      <ManualReviewBadge required={payment.requiresManualReview} />
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8B8585]">
+                    <span>Order status: </span>
+                    <OrderStatusBadge status={payment.order?.orderStatus} />
+                    <span>Paid: {formatDate(payment.paidAt)}</span>
+                    {payment.refundedAt && <span>Refunded: {formatDate(payment.refundedAt)}</span>}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1 text-xs">
@@ -841,7 +1040,7 @@ export function AdminPaymentsManager() {
                   <PaymentStatusBadge status={selectedPayment.status} />
                 </div>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
-                  Created {formatDate(selectedPayment.createdAt)} · Read-only inspection
+                  Created {formatDate(selectedPayment.createdAt)} · Admin payment management
                 </p>
               </div>
               <button
@@ -907,6 +1106,59 @@ export function AdminPaymentsManager() {
                 </div>
               </dl>
 
+              {/* Refund Information */}
+              <dl className="space-y-2.5 rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
+                  Refund Information
+                </p>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Refund Status</dt>
+                  <dd>
+                    <RefundStatusBadge status={selectedPayment.refundStatus} />
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Refund Amount</dt>
+                  <dd className="font-semibold text-charcoal">
+                    {selectedPayment.refundAmount !== null
+                      ? `${formatBdt(selectedPayment.refundAmount)} ${selectedPayment.currency}`
+                      : "—"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Refund Requested</dt>
+                  <dd className="font-semibold text-charcoal">
+                    {formatDate(selectedPayment.refundRequestedAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Refunded Date</dt>
+                  <dd className="font-semibold text-charcoal">
+                    {formatDate(selectedPayment.refundedAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Refund Failed</dt>
+                  <dd className="font-semibold text-charcoal">
+                    {formatDate(selectedPayment.refundFailedAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Stripe Refund ID</dt>
+                  <dd className="truncate font-mono text-[11px] text-charcoal">
+                    {selectedPayment.refundId ?? "Not assigned"}
+                  </dd>
+                </div>
+                {selectedPayment.refundFailureReason && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Refund Failure</dt>
+                    <dd className="max-w-[65%] text-right font-semibold text-charcoal">
+                      {selectedPayment.refundFailureReason}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
               {/* Related Order */}
               <div className="rounded-xl border border-[#F3E7E2] bg-warm-ivory/40 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
@@ -959,21 +1211,32 @@ export function AdminPaymentsManager() {
                 )}
               </div>
 
-              {/* Buyer Information */}
-              <div className="rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
-                  Buyer Information
-                </p>
-                <p className="mt-2 font-semibold text-charcoal">
-                  {selectedPayment.buyer?.name ?? "Buyer record no longer available"}
-                </p>
-                <p className="mt-0.5 text-[#8B8585]">{selectedPayment.buyer?.email ?? "—"}</p>
+              {/* Buyer & Seller Information */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
+                    Buyer Information
+                  </p>
+                  <p className="mt-2 font-semibold text-charcoal">
+                    {selectedPayment.buyer?.name ?? "Buyer record no longer available"}
+                  </p>
+                  <p className="mt-0.5 text-[#8B8585]">{selectedPayment.buyer?.email ?? "—"}</p>
+                </div>
+                <div className="rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
+                    Seller Information
+                  </p>
+                  <p className="mt-2 font-semibold text-charcoal">
+                    {selectedPayment.seller?.name ?? "Seller record no longer available"}
+                  </p>
+                  <p className="mt-0.5 text-[#8B8585]">{selectedPayment.seller?.email ?? "—"}</p>
+                </div>
               </div>
 
-              {/* Additional Information */}
+              {/* Manual Review Information */}
               <div className="rounded-xl border border-[#F1D4CA] bg-[#FDF7F3] p-4 text-xs">
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
-                  Additional Information
+                  Manual Review
                 </p>
                 <dl className="mt-2 space-y-2">
                   <div className="flex justify-between gap-2">
@@ -988,15 +1251,60 @@ export function AdminPaymentsManager() {
                       {selectedPayment.manualReviewReason ?? "—"}
                     </dd>
                   </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Review Resolved</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedPayment.manualReviewResolvedAt)}
+                    </dd>
+                  </div>
                 </dl>
                 <p className="mt-3 border-t border-[#F1D4CA] pt-3 text-[11px] leading-relaxed text-[#8B8585]">
-                  This view is for inspection only. Payment confirmation is driven by provider
-                  webhooks; no manual status changes are available here.
+                  Refund actions initiate a full Stripe refund. Payment and order statuses only
+                  change after Stripe confirms the refund; manual status edits are not available.
+                  {selectedPayment.refundStatus !== "none" &&
+                    selectedPayment.refundStatus !== "succeeded" &&
+                    ` ${
+                      selectedPayment.refundIneligibleReason ??
+                      "Check the refund state before retrying."
+                    }`}
                 </p>
               </div>
+
+              {refundNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-[#E5D4CE] bg-[#FDF7F3] px-4 py-3 text-xs text-charcoal"
+                >
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-burgundy" aria-hidden="true" />
+                  <span>{refundNotice}</span>
+                </div>
+              )}
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              {selectedPayment.refundEligible ? (
+                <button
+                  type="button"
+                  disabled={refunding}
+                  onClick={() => {
+                    setRefundError(null)
+                    setRefundNotice(null)
+                    setRefundTarget(selectedPayment)
+                  }}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-2 rounded-lg bg-burgundy px-4 text-xs font-semibold text-white hover:bg-burgundy/90 disabled:cursor-not-allowed disabled:opacity-60",
+                    focusRing,
+                  )}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  {refundActionLabel(selectedPayment)}
+                </button>
+              ) : selectedPayment.refundStatus !== "succeeded" &&
+                selectedPayment.status === "paid" ? (
+                <span className="text-[11px] text-[#8B8585]">
+                  {selectedPayment.refundIneligibleReason ?? "Not eligible for a refund."}
+                </span>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setSelectedPayment(null)}
@@ -1006,6 +1314,115 @@ export function AdminPaymentsManager() {
                 )}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Refund Confirmation Dialog */}
+      {refundTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="refund-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-xl border border-[#F1D4CA] bg-[#FDF7F3] text-burgundy">
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                </span>
+                <h2
+                  id="refund-confirm-title"
+                  className="text-lg font-bold text-charcoal"
+                  style={{ fontFamily: "var(--font-admin-heading)" }}
+                >
+                  Confirm Full Refund
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={refunding}
+                onClick={() => setRefundTarget(null)}
+                aria-label="Close refund confirmation"
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-lg text-[#8B8585] hover:bg-warm-ivory hover:text-burgundy disabled:opacity-50",
+                  focusRing,
+                )}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <dl className="mt-5 space-y-2.5 rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#8B8585]">Order Number</dt>
+                <dd className="font-semibold text-charcoal">
+                  {refundTarget.order?.orderNumber ?? "—"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#8B8585]">Payment ID</dt>
+                <dd className="font-semibold text-charcoal">{refundTarget.paymentId}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#8B8585]">Full Refund Amount</dt>
+                <dd className="font-bold text-burgundy">
+                  {formatBdt(refundTarget.amount)} ({refundTarget.currency})
+                </dd>
+              </div>
+            </dl>
+
+            <p className="mt-4 text-xs leading-relaxed text-[#8B8585]">
+              This action initiates a full refund of this payment through Stripe (test mode).
+              The payment and order are only marked as refunded after Stripe confirms the
+              refund. Refunds cannot be undone from Bechedaw.
+            </p>
+
+            {refundError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{refundError}</span>
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={refunding}
+                onClick={() => setRefundTarget(null)}
+                className={cn(
+                  "h-9 rounded-lg border border-[#E8DCD7] bg-white px-4 text-xs font-semibold text-charcoal hover:bg-warm-ivory disabled:opacity-50",
+                  focusRing,
+                )}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={refunding}
+                onClick={() => void handleConfirmRefund()}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-lg bg-burgundy px-4 text-xs font-semibold text-white hover:bg-burgundy/90 disabled:cursor-not-allowed disabled:opacity-60",
+                  focusRing,
+                )}
+              >
+                {refunding ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    Initiating refund…
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    Confirm Refund
+                  </>
+                )}
               </button>
             </div>
           </div>

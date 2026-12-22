@@ -2,10 +2,34 @@ import type { ApiResponse } from "@/lib/api/types"
 
 export type OrderStatus =
   | "pending"
-  | "paid"
+  | "confirmed"
+  | "shipped"
   | "delivered"
-  | "failed"
   | "cancelled"
+  | "refunded"
+
+export type PaymentStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
+
+/** Immutable shipping snapshot captured on the order at creation. */
+export interface ShippingAddressInput {
+  recipientName: string
+  phone: string
+  streetAddress: string
+  city: string
+  district: string
+  postalCode?: string | null
+  deliveryInstructions?: string | null
+}
+
+export interface ShippingAddressDto {
+  recipientName: string
+  phone: string
+  streetAddress: string
+  city: string
+  district: string
+  postalCode: string | null
+  deliveryInstructions: string | null
+}
 
 export interface OrderListingSummary {
   id: string
@@ -25,13 +49,19 @@ export interface OrderDetail {
   id: string
   orderNumber: string
   status: OrderStatus
+  /** Separate payment lifecycle state (null until a payment attempt exists). */
+  paymentStatus: PaymentStatus | null
   amount: number
   currency: string
   paymentId: string | null
+  shippingAddress: ShippingAddressDto | null
   placedAt: string
   paidAt: string | null
+  confirmedAt: string | null
+  shippedAt: string | null
   deliveredAt: string | null
   cancelledAt: string | null
+  refundedAt?: string | null
   listing: OrderListingSummary
   buyer: OrderPartySummary
   seller: OrderPartySummary
@@ -73,9 +103,10 @@ async function parseApiResult<T>(res: Response): Promise<ClientApiResult<T>> {
   }
 }
 
-/** Creates a pending single-listing order via the authenticated Next API proxy. */
+/** Creates a pending single-listing order (with shipping snapshot) via the authenticated Next API proxy. */
 export async function createOrder(
   listingId: string,
+  shippingAddress: ShippingAddressInput,
 ): Promise<ClientApiResult<OrderDetail>> {
   try {
     const res = await fetch("/api/orders", {
@@ -84,7 +115,7 @@ export async function createOrder(
         accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ listingId }),
+      body: JSON.stringify({ listingId, shippingAddress }),
       cache: "no-store",
     })
     return parseApiResult<OrderDetail>(res)

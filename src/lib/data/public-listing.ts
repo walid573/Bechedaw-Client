@@ -30,7 +30,7 @@ export interface PublicListingRecord {
   status?: unknown
   images?: unknown
   category?: { name?: unknown } | null
-  categoryId?: { name?: unknown } | string | null
+  categoryId?: { name?: unknown; slug?: unknown } | string | null
   seller?: { name?: unknown; image?: unknown } | null
   sellerId?: { _id?: unknown; id?: unknown; name?: unknown; image?: unknown } | string | null
 }
@@ -59,6 +59,11 @@ export function normalizePublicListing(record: PublicListingRecord): Listing | n
       : asString(record.categoryId)) ??
     "Uncategorised"
 
+  const categorySlug =
+    typeof record.categoryId === "object" && record.categoryId !== null
+      ? (asString(record.categoryId.slug) ?? undefined)
+      : undefined
+
   const conditionKey = asString(record.condition) ?? ""
   const condition = CONDITION_LABELS[conditionKey] ?? "Used"
 
@@ -85,6 +90,7 @@ export function normalizePublicListing(record: PublicListingRecord): Listing | n
     sellerId: sellerId ?? undefined,
     sellerName: sellerName ?? undefined,
     sellerImage: sellerImage ?? undefined,
+    categorySlug,
   }
 }
 
@@ -141,29 +147,62 @@ export interface ListingsPaginationMeta {
 export interface GetPaginatedListingsParams {
   page?: number
   limit?: number
-  category?: string
+  /** One slug or several (sent as repeated `category` params). */
+  category?: string | string[]
   minPrice?: number
   maxPrice?: number
-  condition?: string
+  /** One condition or several (sent as repeated `condition` params). */
+  condition?: string | string[]
   location?: string
   q?: string
   sort?: string
 }
 
+export interface GetPaginatedListingsResult {
+  listings: Listing[]
+  meta: ListingsPaginationMeta
+  /**
+   * Non-null when the request actually failed (backend validation error,
+   * HTTP error, or network failure). Lets the UI render a real error state
+   * instead of pretending zero results matched. Null on success — including
+   * a successful response with zero results.
+   */
+  error: string | null
+}
+
+function emptyMeta(page: number, limit: number): ListingsPaginationMeta {
+  return { page, limit, total: 0, totalPages: 0, hasNext: false }
+}
+
+function toStringArray(value: string | string[] | undefined): string[] {
+  if (value === undefined) return []
+  const values = Array.isArray(value) ? value : [value]
+  return values
+    .flatMap((entry) => entry.split(","))
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+}
+
 export async function getPaginatedListings(
   params: GetPaginatedListingsParams = {},
-): Promise<{ listings: Listing[]; meta: ListingsPaginationMeta }> {
+): Promise<GetPaginatedListingsResult> {
   const qs = new URLSearchParams()
   const page = Math.max(1, params.page ?? 1)
   const limit = Math.min(100, Math.max(1, params.limit ?? 24))
   qs.set("page", String(page))
   qs.set("limit", String(limit))
 
-  // Map frontend filter keys to backend query params.
-  if (params.category) qs.set("category", params.category)
+  // Map frontend filter keys to backend query params. Multi-value filters
+  // (category, condition) are sent as repeated params, matching the backend
+  // schema's array handling.
+  for (const category of toStringArray(params.category)) {
+    qs.append("category", category)
+  }
   if (params.minPrice !== undefined) qs.set("minPrice", String(params.minPrice))
   if (params.maxPrice !== undefined) qs.set("maxPrice", String(params.maxPrice))
-  if (params.condition) qs.set("condition", params.condition)
+  for (const condition of toStringArray(params.condition)) {
+    qs.append("condition", condition)
+  }
   if (params.location) qs.set("location", params.location)
   if (params.q) qs.set("q", params.q)
   if (params.sort) qs.set("sort", params.sort)
@@ -178,21 +217,39 @@ export async function getPaginatedListings(
       },
     )
     if (!res.ok) {
+      // Surface the backend's own message (e.g. validation failures such as
+      // an inverted price range or unknown category slug) instead of
+      // collapsing every failure into a fake empty result.
+      let message: string | null = null
+      try {
+        const failureBody = (await res.json()) as { message?: unknown }
+        message = typeof failureBody.message === "string" ? failureBody.message : null
+      } catch {
+        message = null
+      }
       return {
         listings: [],
-        meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+        meta: emptyMeta(page, limit),
+        error:
+          message ??
+          `The listings request failed (HTTP ${res.status}). Please try again.`,
       }
     }
 
     const payload = (await res.json()) as {
       success?: unknown
+      message?: unknown
       data?: unknown
       meta?: ListingsPaginationMeta
     }
     if (payload.success !== true || !Array.isArray(payload.data)) {
       return {
         listings: [],
-        meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+        meta: emptyMeta(page, limit),
+        error:
+          typeof payload.message === "string"
+            ? payload.message
+            : "The server returned an unexpected response. Please try again.",
       }
     }
 
@@ -210,6 +267,7 @@ export async function getPaginatedListings(
 
     return {
       listings,
+      error: null,
       meta: {
         page: backendMeta.page ?? page,
         limit: backendMeta.limit ?? limit,
@@ -224,7 +282,9 @@ export async function getPaginatedListings(
   } catch {
     return {
       listings: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0, hasNext: false },
+      meta: emptyMeta(page, limit),
+      error:
+        "We couldn't reach the Bechedaw server. Check that the backend is running and try again.",
     }
   }
 }

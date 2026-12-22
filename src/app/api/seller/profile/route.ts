@@ -8,7 +8,15 @@ const AUTH_URL = (
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 
-const STRING_FIELDS = ["name", "phone", "city", "bio", "image"] as const
+const STRING_FIELDS = [
+  "name",
+  "phone",
+  "city",
+  "bio",
+  "businessName",
+  "businessDescription",
+  "image",
+] as const
 
 function parseUpdate(value: unknown): SellerProfileUpdate | null {
   if (!value || typeof value !== "object") return null

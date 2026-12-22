@@ -1,5 +1,9 @@
+"use client"
+
+import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, MapPin, Navigation, Recycle, Search, Tag } from "lucide-react"
 
 const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"]
@@ -11,6 +15,25 @@ const highlights = [
 ]
 
 export function HeroSection() {
+  const router = useRouter()
+
+  // Preserve any active browse params already in the URL (relevant when this
+  // hero is rendered over a filtered view); q/location come from the form.
+  // Read at submit time to avoid useSearchParams on this static page.
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const query = String(data.get("q") ?? "").trim()
+    const location = String(data.get("location") ?? "").trim()
+    const params = new URLSearchParams(window.location.search)
+    if (query) params.set("q", query)
+    else params.delete("q")
+    if (location) params.set("location", location)
+    params.delete("page")
+    const qs = params.toString()
+    router.push(qs ? `/browse?${qs}` : "/browse", { scroll: false })
+  }
+
   return (
     <section className="w-full bg-[#FEF4F0]" aria-labelledby="hero-heading">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-2 lg:gap-12 lg:py-16">
@@ -30,9 +53,9 @@ export function HeroSection() {
             Discover amazing pre-loved finds at prices you&apos;ll love. Give everyday items a second life.
           </p>
 
-          {/* Sends ?q= and ?location= to /browse */}
+          {/* Sends ?q= and ?location= to /browse, preserving any active filters */}
           <form
-            action="/browse"
+            onSubmit={submitSearch}
             role="search"
             className="mt-6 flex max-w-xl flex-col gap-2 rounded-xl border border-charcoal/10 bg-white p-1.5 shadow-sm sm:flex-row sm:items-center"
           >

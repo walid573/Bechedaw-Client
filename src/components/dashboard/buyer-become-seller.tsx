@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   AlertCircle,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { toast } from "@/components/ui/toast"
+import { SellerVerificationDocumentPanel } from "@/components/dashboard/seller-verification-document"
 import {
   SellerApplicationApiError,
   fetchMySellerApplication,
@@ -24,19 +25,17 @@ import {
   type SellerApplicationData,
   type SellerApplicationOwn,
 } from "@/lib/api/seller-application"
+import {
+  EMPTY_SELLER_APPLICATION_FORM,
+  SELLER_APPLICATION_CITIES,
+  formatSellerApplicationDate,
+  sellerApplicationDataFromApplication,
+  trimSellerApplicationData,
+  validateSellerApplicationForm,
+  type SellerApplicationFormErrors,
+} from "@/lib/seller-application-form"
 import { cn } from "@/lib/utils"
 import { DashboardFormSkeleton } from "@/components/dashboard/dashboard-layout"
-
-const CITIES = [
-  "Dhaka",
-  "Chattogram",
-  "Sylhet",
-  "Rajshahi",
-  "Khulna",
-  "Barishal",
-  "Rangpur",
-  "Mymensingh",
-] as const
 
 const BENEFITS = [
   {
@@ -56,65 +55,8 @@ const BENEFITS = [
   },
 ] as const
 
-type FormErrors = Partial<Record<keyof SellerApplicationData, string>>
-
-const EMPTY_FORM: SellerApplicationData = {
-  businessName: "",
-  businessDescription: "",
-  phone: "",
-  city: "",
-  introduction: "",
-  motivation: "",
-}
-
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—"
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return "—"
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  })
-}
-
-function validateForm(values: SellerApplicationData): FormErrors {
-  const errors: FormErrors = {}
-  const businessName = values.businessName.trim()
-  const businessDescription = values.businessDescription.trim()
-  const phone = values.phone.trim()
-  const phoneDigits = phone.replace(/\D/g, "")
-  const city = values.city.trim()
-  const introduction = values.introduction.trim()
-  const motivation = values.motivation.trim()
-
-  if (businessName.length < 2 || businessName.length > 100) {
-    errors.businessName = "Business name must be between 2 and 100 characters."
-  }
-  if (businessDescription.length < 20 || businessDescription.length > 1000) {
-    errors.businessDescription =
-      "Business description must be between 20 and 1000 characters."
-  }
-  if (!phone || !/^\+?[0-9\s\-()]+$/.test(phone) || phoneDigits.length < 10 || phoneDigits.length > 15) {
-    errors.phone = "Enter a valid phone number (10–15 digits)."
-  } else if (phone.length > 24) {
-    errors.phone = "Phone number must be 24 characters or fewer."
-  }
-  if (city.length < 2 || city.length > 60) {
-    errors.city = "Please select or enter your city (2–60 characters)."
-  }
-  if (introduction.length < 10 || introduction.length > 1000) {
-    errors.introduction = "Introduction must be between 10 and 1000 characters."
-  }
-  if (motivation.length < 10 || motivation.length > 1000) {
-    errors.motivation = "Motivation must be between 10 and 1000 characters."
-  }
-
-  return errors
-}
 
 function inputClass(invalid: boolean): string {
   return cn(
@@ -126,16 +68,24 @@ function inputClass(invalid: boolean): string {
 
 export function BuyerBecomeSeller() {
   const router = useRouter()
+  const pathname = usePathname()
   const { user, hydrated, refreshProfile } = useAuth()
   const authLoading = !hydrated
+
+  const isApprovedSeller =
+    user?.role === "seller" &&
+    (user.sellerStatus === "approved" || !user.sellerStatus)
+  const canLoadApplication = Boolean(user) && user?.role !== "admin" && !isApprovedSeller
 
   const [application, setApplication] = React.useState<SellerApplicationOwn | null>(null)
   const [loadingApp, setLoadingApp] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
 
   const [reapplying, setReapplying] = React.useState(false)
-  const [values, setValues] = React.useState<SellerApplicationData>(EMPTY_FORM)
-  const [errors, setErrors] = React.useState<FormErrors>({})
+  const [values, setValues] = React.useState<SellerApplicationData>(
+    EMPTY_SELLER_APPLICATION_FORM,
+  )
+  const [errors, setErrors] = React.useState<SellerApplicationFormErrors>({})
   const [submitting, setSubmitting] = React.useState(false)
 
   const loadApplication = React.useCallback(async () => {
@@ -148,14 +98,7 @@ export function BuyerBecomeSeller() {
         await refreshProfile()
       }
       if (app?.status === "rejected") {
-        setValues({
-          businessName: app.data.businessName ?? "",
-          businessDescription: app.data.businessDescription ?? "",
-          phone: app.data.phone ?? "",
-          city: app.data.city ?? "",
-          introduction: app.data.introduction ?? "",
-          motivation: app.data.motivation ?? "",
-        })
+        setValues(sellerApplicationDataFromApplication(app))
       }
     } catch (err) {
       if (err instanceof SellerApplicationApiError && err.status === 401) {
@@ -176,7 +119,7 @@ export function BuyerBecomeSeller() {
       router.replace("/signin?next=/dashboard/buyer/become-seller")
       return
     }
-    if (user.role !== "user") {
+    if (!canLoadApplication) {
       return
     }
     let active = true
@@ -189,14 +132,7 @@ export function BuyerBecomeSeller() {
           await refreshProfile()
         }
         if (app?.status === "rejected") {
-          setValues({
-            businessName: app.data.businessName ?? "",
-            businessDescription: app.data.businessDescription ?? "",
-            phone: app.data.phone ?? "",
-            city: app.data.city ?? "",
-            introduction: app.data.introduction ?? "",
-            motivation: app.data.motivation ?? "",
-          })
+          setValues(sellerApplicationDataFromApplication(app))
         }
       })
       .catch((err) => {
@@ -215,7 +151,7 @@ export function BuyerBecomeSeller() {
     return () => {
       active = false
     }
-  }, [authLoading, refreshProfile, router, user])
+  }, [authLoading, canLoadApplication, refreshProfile, router, user])
 
   function setField(field: keyof SellerApplicationData, val: string) {
     setValues((prev) => ({ ...prev, [field]: val }))
@@ -228,7 +164,7 @@ export function BuyerBecomeSeller() {
     e.preventDefault()
     if (submitting) return
 
-    const nextErrors = validateForm(values)
+    const nextErrors = validateSellerApplicationForm(values)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
       toast.add({
@@ -241,14 +177,7 @@ export function BuyerBecomeSeller() {
 
     setSubmitting(true)
     try {
-      const created = await submitMySellerApplication({
-        businessName: values.businessName.trim(),
-        businessDescription: values.businessDescription.trim(),
-        phone: values.phone.trim(),
-        city: values.city.trim(),
-        introduction: values.introduction.trim(),
-        motivation: values.motivation.trim(),
-      })
+      const created = await submitMySellerApplication(trimSellerApplicationData(values))
       setApplication(created)
       setReapplying(false)
       await refreshProfile()
@@ -276,7 +205,7 @@ export function BuyerBecomeSeller() {
     }
   }
 
-  if (authLoading || (user?.role === "user" && loadingApp)) {
+  if (authLoading || (canLoadApplication && loadingApp)) {
     return (
       <DashboardFormSkeleton minHeight="min-h-[420px] sm:min-h-[520px]" />
     )
@@ -306,7 +235,7 @@ export function BuyerBecomeSeller() {
     )
   }
 
-  if (user?.role === "seller" || application?.status === "approved") {
+  if (isApprovedSeller || application?.status === "approved") {
     return (
       <div className="space-y-6">
         <header>
@@ -405,7 +334,7 @@ export function BuyerBecomeSeller() {
                 Your application is awaiting admin review
               </h2>
               <p className="mt-1 text-sm text-[#8B8585]">
-                Submitted on <strong className="text-charcoal">{formatDate(application.submittedAt)}</strong>. You will see the updated decision right here once an administrator reviews your application.
+                Submitted on <strong className="text-charcoal">{formatSellerApplicationDate(application.submittedAt)}</strong>. You will see the updated decision right here once an administrator reviews your application.
               </p>
 
               <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#F3E7E2] bg-warm-ivory/40 p-4 text-xs sm:grid-cols-2">
@@ -434,6 +363,15 @@ export function BuyerBecomeSeller() {
                   </div>
                 )}
               </dl>
+
+              <SellerVerificationDocumentPanel
+                application={application}
+                onChange={(verificationDocument) =>
+                  setApplication((current) =>
+                    current ? { ...current, verificationDocument } : current,
+                  )
+                }
+              />
             </div>
           </div>
         </section>
@@ -457,8 +395,15 @@ export function BuyerBecomeSeller() {
                 Your previous application was not approved
               </h2>
               <p className="mt-1 text-xs text-[#8B8585]">
-                Reviewed on {formatDate(application.reviewedAt)}
+                Submitted on {formatSellerApplicationDate(application.submittedAt)} · Reviewed on{" "}
+                {formatSellerApplicationDate(application.reviewedAt)}
               </p>
+              {application.data.businessName && (
+                <p className="mt-3 text-sm text-charcoal">
+                  <span className="text-[#8B8585]">Business Name: </span>
+                  <span className="font-semibold">{application.data.businessName}</span>
+                </p>
+              )}
 
               {application.reason && (
                 <div className="mt-4 rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs text-red-900">
@@ -469,17 +414,39 @@ export function BuyerBecomeSeller() {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setReapplying(true)}
-                className={cn(
-                  "mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-burgundy px-5 text-xs font-semibold text-white hover:bg-burgundy/90",
-                  focusRing,
+              <SellerVerificationDocumentPanel
+                application={application}
+                onChange={(verificationDocument) =>
+                  setApplication((current) =>
+                    current ? { ...current, verificationDocument } : current,
+                  )
+                }
+              />
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReapplying(true)}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-2 rounded-lg bg-burgundy px-5 text-xs font-semibold text-white hover:bg-burgundy/90",
+                    focusRing,
+                  )}
+                >
+                  Update &amp; Reapply
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </button>
+                {pathname !== "/dashboard/buyer/become-seller" && (
+                  <Link
+                    href="/dashboard/buyer/become-seller"
+                    className={cn(
+                      "inline-flex h-10 items-center gap-2 rounded-lg border border-[#E8DCD7] bg-white px-4 text-xs font-semibold text-charcoal hover:border-burgundy/30 hover:bg-warm-ivory",
+                      focusRing,
+                    )}
+                  >
+                    Open application page
+                  </Link>
                 )}
-              >
-                Update &amp; Reapply
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </button>
+              </div>
             </div>
           </div>
         </section>
@@ -609,7 +576,7 @@ export function BuyerBecomeSeller() {
                     className={cn("mt-1.5", inputClass(Boolean(errors.city)))}
                   >
                     <option value="">Select your city</option>
-                    {CITIES.map((city) => (
+                    {SELLER_APPLICATION_CITIES.map((city) => (
                       <option key={city} value={city}>
                         {city}
                       </option>

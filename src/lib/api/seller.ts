@@ -1,4 +1,7 @@
 import type { ApiResponse } from "@/lib/api/types"
+import type { PaymentStatus, ShippingAddressDto } from "@/lib/api/orders"
+
+export type { PaymentStatus, ShippingAddressDto }
 
 /**
  * Seller dashboard API contract and receiving types.
@@ -7,7 +10,9 @@ import type { ApiResponse } from "@/lib/api/types"
  *   GET  /api/v1/sellers/me/dashboard
  *   GET  /api/v1/sellers/me/listings?status=&page=&limit=
  *   GET  /api/v1/sellers/me/orders?status=&page=&limit=
- *   POST /api/v1/orders/:id/deliver
+ *   POST /api/v1/orders/:id/confirm
+ *   POST /api/v1/orders/:id/ship
+ *   POST /api/v1/orders/:id/confirm-delivery (buyer)
  *
  * `src/lib/data/seller-*.ts` call these through the server-side bridge in
  * `src/lib/api/server.ts` and return the envelope unchanged.
@@ -37,6 +42,10 @@ export interface SellerProfile {
   city: string
   /** Short bio shown on the marketplace profile. */
   bio: string
+  /** Approved business name (editable after approval). */
+  businessName?: string
+  /** Approved business description (editable after approval). */
+  businessDescription?: string
   /** Display location, e.g. "Dhaka, BD". */
   location: string
   avatar: string
@@ -53,6 +62,8 @@ export interface SellerProfileUpdate {
   phone?: string
   city?: string
   bio?: string
+  businessName?: string
+  businessDescription?: string
   language?: "en" | "bn"
   currency?: "BDT" | "USD"
   /** Empty string clears the custom avatar. */
@@ -137,13 +148,14 @@ export interface SellerSalesOverview {
 /* Recent orders                                                               */
 /* -------------------------------------------------------------------------- */
 
-/** Matches the proposed `orders.status` enum in project-docs/03-DATABASE-DESIGN.md. */
+/** Matches the `orders.status` lifecycle enum in bechedaw-server/src/models/order.ts. */
 export const SELLER_ORDER_STATUSES = [
   "pending",
-  "paid",
+  "confirmed",
+  "shipped",
   "delivered",
-  "failed",
   "cancelled",
+  "refunded",
 ] as const
 
 export type SellerOrderStatus = (typeof SELLER_ORDER_STATUSES)[number]
@@ -237,11 +249,17 @@ export interface SellerOrderRow {
   /** Human-readable order number, e.g. "ORD-8421". */
   orderNumber: string
   status: SellerOrderStatus
+  /** Separate payment lifecycle state (null until a payment attempt exists). */
+  paymentStatus: PaymentStatus | null
+  /** Snapshot address for fulfilling this order (owning seller only). */
+  shippingAddress: ShippingAddressDto | null
   amount: number
   currency: "BDT"
   /** ISO-8601 timestamp. */
   placedAt: string
   paidAt: string | null
+  confirmedAt: string | null
+  shippedAt: string | null
   deliveredAt: string | null
   cancelledAt: string | null
   listing: {
@@ -266,16 +284,36 @@ export interface SellerOrdersData {
 
 export type SellerOrdersResponse = ApiResponse<SellerOrdersData>
 
-/** Data returned by `POST /orders/:id/deliver`. */
+/** Data returned by `POST /orders/:id/confirm` (seller confirms a paid order). */
+export interface ConfirmedOrder {
+  id: string
+  orderNumber: string
+  status: "confirmed"
+  confirmedAt: string
+}
+
+export type ConfirmOrderResponse = ApiResponse<ConfirmedOrder>
+
+/** Data returned by `POST /orders/:id/ship` (seller ships a confirmed order). */
+export interface ShippedOrder {
+  id: string
+  orderNumber: string
+  status: "shipped"
+  shippedAt: string
+}
+
+export type ShipOrderResponse = ApiResponse<ShippedOrder>
+
+/** Data returned by `POST /orders/:id/confirm-delivery` (buyer confirms receipt). */
 export interface DeliveredOrder {
   id: string
   orderNumber: string
   status: "delivered"
-  /** ISO-8601 timestamp of when the seller marked the order delivered. */
+  /** ISO-8601 timestamp of when the buyer confirmed delivery. */
   deliveredAt: string
 }
 
-export type DeliverOrderResponse = ApiResponse<DeliveredOrder>
+export type ConfirmDeliveryResponse = ApiResponse<DeliveredOrder>
 
 /* -------------------------------------------------------------------------- */
 /* Dashboard payload                                                           */
@@ -343,6 +381,8 @@ export type ListingImageUploadResponse = ApiResponse<ListingImageUploadData>
 export interface CategorySummary {
   id: string
   name: string
+  /** Backend slug used by browse category filters/links, when present. */
+  slug?: string
 }
 
 export type CategoriesResponse = ApiResponse<CategorySummary[]>
@@ -355,12 +395,14 @@ interface RawCategory {
   _id?: string | { toString(): string }
   id?: string
   name: string
+  slug?: unknown
 }
 
 /**
- * Normalizes backend categories into `{ id, name }`, preserving the exact
+ * Normalizes backend categories into `{ id, name, slug? }`, preserving the exact
  * MongoDB `_id` string as `id`. Drops malformed entries and never falls back
- * to a slug.
+ * to a slug for the id. The slug is carried through only when the backend
+ * provides a usable string (browse filters key off it).
  */
 export function normalizeCategories(raw: unknown): CategorySummary[] {
   if (!Array.isArray(raw)) return []
@@ -370,7 +412,13 @@ export function normalizeCategories(raw: unknown): CategorySummary[] {
       const c = item as RawCategory
       const id = c._id !== undefined ? String(c._id) : c.id !== undefined ? String(c.id) : ""
       if (!id || typeof c.name !== "string") return null
-      return { id, name: c.name }
+      return {
+        id,
+        name: c.name,
+        ...(typeof c.slug === "string" && c.slug.trim().length > 0
+          ? { slug: c.slug.trim() }
+          : {}),
+      }
     })
     .filter((c): c is CategorySummary => c !== null)
 }

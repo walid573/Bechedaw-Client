@@ -24,6 +24,22 @@ export function Navbar() {
   const pathname = usePathname()
   const router = useRouter()
   const { user, hydrated, logout } = useAuth()
+
+  // Searching from an already-filtered Browse page preserves the active
+  // category/price/condition/location/sort params; only q changes and the
+  // page resets. (The navbar is also rendered off-Browse, where there is
+  // nothing extra to preserve.) Params are read from the live URL at submit
+  // time so the navbar itself needs no useSearchParams/Suspense boundary.
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = String(new FormData(event.currentTarget).get("q") ?? "").trim()
+    const params = new URLSearchParams(window.location.search)
+    if (value) params.set("q", value)
+    else params.delete("q")
+    params.delete("page")
+    const qs = params.toString()
+    router.push(qs ? `/browse?${qs}` : "/browse", { scroll: false })
+  }
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null)
 
@@ -115,7 +131,7 @@ export function Navbar() {
             </div>
 
             <div className="hidden items-center gap-2 lg:flex xl:gap-3">
-              <form role="search" action="/browse" method="get" className="relative w-40 xl:w-56">
+              <form role="search" onSubmit={submitSearch} className="relative w-40 xl:w-56">
                 <label htmlFor="nav-search" className="sr-only">
                   Search products
                 </label>
@@ -223,9 +239,10 @@ export function Navbar() {
 
               <form
                 role="search"
-                action="/browse"
-                method="get"
-                onSubmit={closeMobile}
+                onSubmit={(event) => {
+                  submitSearch(event)
+                  closeMobile()
+                }}
                 className="flex items-center gap-2"
               >
                 <label htmlFor="mobile-search" className="sr-only">

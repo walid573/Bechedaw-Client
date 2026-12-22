@@ -6,8 +6,8 @@ import { backendFetch } from "@/lib/api/server"
  * Express API (`GET /api/v1/sellers/me/orders`), across all statuses.
  *
  * Status filtering and search happen client-side in `SellerOrders`, and
- * "Mark delivered" calls the Next route handler under
- * `src/app/api/seller/orders/[id]/deliver` which proxies to Express.
+ * "Confirm"/"Ship" actions call the Next route handlers under
+ * `src/app/api/seller/orders/[id]/confirm|ship` which proxy to Express.
  */
 export async function getSellerOrders(): Promise<SellerOrdersResponse> {
   const params = new URLSearchParams({ page: "1", limit: "100" })

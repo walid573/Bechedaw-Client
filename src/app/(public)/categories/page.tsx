@@ -40,6 +40,14 @@ const CATEGORY_IMAGES: Record<string, { src: string; alt: string }> = {
     src: "/category-sports.jpg",
     alt: "Rolled yoga mats neatly arranged on shelves",
   },
+  "kids-baby": {
+    src: "/category-kids-baby.svg",
+    alt: "Teddy bear beside colorful alphabet blocks and a baby rattle",
+  },
+  "gaming-entertainment": {
+    src: "/category-gaming-entertainment.svg",
+    alt: "Game controller, cartridge and handheld console",
+  },
 }
 
 function categoryImage(slug: string) {

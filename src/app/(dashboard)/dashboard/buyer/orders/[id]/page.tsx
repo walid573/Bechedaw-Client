@@ -10,8 +10,10 @@ import {
   CreditCard,
   ExternalLink,
   Loader2,
+  PackageCheck,
   RefreshCw,
   Store,
+  Truck,
   XCircle,
 } from "lucide-react"
 import { BuyerShell } from "@/components/dashboard/buyer-shell"
@@ -29,7 +31,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/components/ui/toast"
-import { cancelBuyerOrder } from "@/lib/api/buyer"
+import { cancelBuyerOrder, confirmDelivery } from "@/lib/api/buyer"
 import { getOrderById, type OrderDetail } from "@/lib/api/orders"
 import { formatPrice } from "@/lib/data/listings"
 
@@ -56,6 +58,7 @@ export default function BuyerOrderDetailsPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [cancelling, setCancelling] = React.useState(false)
+  const [confirmingDelivery, setConfirmingDelivery] = React.useState(false)
   const [reloadNonce, setReloadNonce] = React.useState(0)
 
   React.useEffect(() => {
@@ -124,6 +127,41 @@ export default function BuyerOrderDetailsPage() {
       })
     } finally {
       setCancelling(false)
+    }
+  }
+
+  async function handleConfirmDelivery() {
+    if (!order || order.status !== "shipped" || confirmingDelivery) return
+    setConfirmingDelivery(true)
+
+    try {
+      const res = await confirmDelivery(order.id)
+      if (!res.body.success) {
+        toast.add({
+          title: "Could not confirm delivery",
+          description: res.body.message,
+          type: "error",
+        })
+        return
+      }
+
+      const deliveredAt = res.body.data.deliveredAt
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: "delivered",
+              deliveredAt,
+            }
+          : prev,
+      )
+      toast.add({
+        title: "Delivery confirmed",
+        description: `Order ${order.orderNumber} has been marked as delivered.`,
+        type: "success",
+      })
+    } finally {
+      setConfirmingDelivery(false)
     }
   }
 
@@ -227,6 +265,12 @@ export default function BuyerOrderDetailsPage() {
               </h2>
               <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                 <div>
+                  <dt className="text-xs text-charcoal/55">Payment Status</dt>
+                  <dd className="mt-0.5 font-semibold capitalize text-charcoal">
+                    {order.paymentStatus ?? "Not started"}
+                  </dd>
+                </div>
+                <div>
                   <dt className="text-xs text-charcoal/55">Payment Reference</dt>
                   <dd className="mt-0.5 font-mono text-xs font-semibold text-charcoal">
                     {order.paymentId ?? "Not paid yet"}
@@ -236,6 +280,18 @@ export default function BuyerOrderDetailsPage() {
                   <dt className="text-xs text-charcoal/55">Paid At</dt>
                   <dd className="mt-0.5 text-xs font-semibold text-charcoal">
                     {formatDateTime(order.paidAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-charcoal/55">Confirmed At</dt>
+                  <dd className="mt-0.5 text-xs font-semibold text-charcoal">
+                    {formatDateTime(order.confirmedAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-charcoal/55">Shipped At</dt>
+                  <dd className="mt-0.5 text-xs font-semibold text-charcoal">
+                    {formatDateTime(order.shippedAt)}
                   </dd>
                 </div>
                 <div>
@@ -251,6 +307,33 @@ export default function BuyerOrderDetailsPage() {
                   </dd>
                 </div>
               </dl>
+
+              {order.shippingAddress && (
+                <div className="mt-5 border-t border-charcoal/10 pt-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-charcoal">
+                    <Truck className="size-4 text-burgundy" aria-hidden="true" />
+                    Shipping Address
+                  </h3>
+                  <div className="mt-2 text-sm leading-6 text-charcoal/75">
+                    <p className="font-semibold text-charcoal">
+                      {order.shippingAddress.recipientName} ·{" "}
+                      {order.shippingAddress.phone}
+                    </p>
+                    <p>
+                      {order.shippingAddress.streetAddress},{" "}
+                      {order.shippingAddress.district}, {order.shippingAddress.city}
+                      {order.shippingAddress.postalCode
+                        ? ` ${order.shippingAddress.postalCode}`
+                        : ""}
+                    </p>
+                    {order.shippingAddress.deliveryInstructions && (
+                      <p className="text-charcoal/55">
+                        {order.shippingAddress.deliveryInstructions}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </section>
           </div>
 
@@ -277,7 +360,17 @@ export default function BuyerOrderDetailsPage() {
                 </div>
               </dl>
 
-              {order.status === "pending" && (
+              {order.status === "pending" && order.paymentStatus === "paid" && (
+                <p
+                  role="status"
+                  className="mt-6 rounded-xl border border-burgundy/15 bg-[#fdf8f7] px-4 py-3 text-xs leading-5 text-charcoal/70"
+                >
+                  Payment received — waiting for the seller to confirm your order.
+                  You&apos;ll be notified once it&apos;s confirmed and shipped.
+                </p>
+              )}
+
+              {order.status === "pending" && order.paymentStatus !== "paid" && (
                 <div className="mt-6 space-y-3">
                   <Link
                     href={`/checkout/${order.id}`}
@@ -318,6 +411,48 @@ export default function BuyerOrderDetailsPage() {
                           className="bg-burgundy text-white hover:bg-burgundy/90"
                         >
                           Confirm Cancellation
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              )}
+
+              {order.status === "shipped" && (
+                <div className="mt-6 space-y-3">
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      render={
+                        <button
+                          type="button"
+                          disabled={confirmingDelivery}
+                          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-burgundy px-4 text-sm font-semibold text-white hover:bg-burgundy/90 disabled:opacity-60"
+                        />
+                      }
+                    >
+                      {confirmingDelivery ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <PackageCheck className="size-4" aria-hidden="true" />
+                      )}
+                      Confirm Delivery
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Confirm delivery received?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Confirm that order {order.orderNumber} for {order.listing.title}{" "}
+                          has arrived. This step completes the order and lets you leave a
+                          review.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Not Yet</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => void handleConfirmDelivery()}
+                          className="bg-burgundy text-white hover:bg-burgundy/90"
+                        >
+                          Confirm Delivery
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>

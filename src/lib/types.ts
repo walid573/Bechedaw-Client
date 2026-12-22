@@ -33,6 +33,8 @@ export interface Listing {
   sellerId?: string
   sellerName?: string
   sellerImage?: string
+  /** Backend category slug for browse links (absent on demo listings). */
+  categorySlug?: string
 }
 
 export interface Category {
@@ -83,6 +85,14 @@ export type NotificationType =
   | "seller_application_rejected"
   | "new_order"
   | "payment_success"
+  | "payment_received"
+  | "order_confirmed"
+  | "order_shipped"
+  | "order_delivered"
+  | "order_cancelled"
+  | "order_expired"
+  | "refund_completed"
+  | "order_refunded"
   | "review_moderated"
 
 export interface Notification {

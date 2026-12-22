@@ -49,15 +49,19 @@ function orderSubline(order: BuyerOrderRow): string {
   const date = formatDate(order.placedAt)
   switch (order.status) {
     case "pending":
-      return `${date} · Awaiting Payment`
-    case "paid":
-      return `${date} · Paid via Stripe`
+      return order.paymentStatus === "paid"
+        ? `${date} · Paid — awaiting seller confirmation`
+        : `${date} · Awaiting Payment`
+    case "confirmed":
+      return `${date} · Confirmed by seller`
+    case "shipped":
+      return `${date} · Shipped`
     case "delivered":
       return `${date} · Delivered`
-    case "failed":
-      return `${date} · Payment Failed`
     case "cancelled":
       return `${date} · Cancelled`
+    case "refunded":
+      return `${date} · Refunded`
   }
 }
 
@@ -116,9 +120,13 @@ export default function BuyerOverviewPage() {
 
   const firstName = (profile?.name ?? user?.name ?? "there").split(/\s+/)[0]
   const activeOrdersCount =
-    (summary?.pendingOrders ?? 0) + (summary?.paidOrders ?? 0)
+    (summary?.pendingOrders ?? 0) +
+    (summary?.confirmedOrders ?? 0) +
+    (summary?.shippedOrders ?? 0)
   const paidAndDeliveredCount =
-    (summary?.paidOrders ?? 0) + (summary?.deliveredOrders ?? 0)
+    (summary?.confirmedOrders ?? 0) +
+    (summary?.shippedOrders ?? 0) +
+    (summary?.deliveredOrders ?? 0)
 
   return (
     <BuyerShell cityLabel={profile?.city || undefined}>
@@ -208,7 +216,7 @@ export default function BuyerOverviewPage() {
             <KpiCard
               title="Active Orders"
               value={String(activeOrdersCount)}
-              subtitle={`${summary?.pendingOrders ?? 0} awaiting payment · ${summary?.paidOrders ?? 0} paid`}
+              subtitle={`${summary?.pendingOrders ?? 0} pending · ${summary?.confirmedOrders ?? 0} confirmed · ${summary?.shippedOrders ?? 0} shipped`}
               icon={Truck}
             />
             <KpiCard
@@ -220,7 +228,7 @@ export default function BuyerOverviewPage() {
             <KpiCard
               title="Total Spent"
               value={formatPrice(summary?.totalSpent ?? 0, "BDT")}
-              subtitle={`Across ${paidAndDeliveredCount} paid ${paidAndDeliveredCount === 1 ? "order" : "orders"}`}
+              subtitle={`Across ${paidAndDeliveredCount} confirmed ${paidAndDeliveredCount === 1 ? "order" : "orders"}`}
               icon={CreditCard}
               highlightValue
             />

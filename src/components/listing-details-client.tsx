@@ -8,7 +8,7 @@ import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-r
 import { useAuth } from "@/components/auth-provider"
 import { UserAvatar } from "@/components/user-avatar"
 import { toast } from "@/components/ui/toast"
-import { createOrder } from "@/lib/api/orders"
+import { createOrder, type ShippingAddressInput } from "@/lib/api/orders"
 import { addBuyerWishlist, removeBuyerWishlist } from "@/lib/api/buyer"
 import type { PublicSeller } from "@/lib/api/public-seller"
 import type { Listing } from "@/lib/types"
@@ -17,6 +17,44 @@ import { cn, isSafeImageUrl } from "@/lib/utils"
 
 const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+
+/** Client mirror of the server shipping-address validation. */
+function validateShippingAddress(
+  value: ShippingAddressInput,
+): Partial<Record<keyof ShippingAddressInput, string>> {
+  const errors: Partial<Record<keyof ShippingAddressInput, string>> = {}
+  const recipientName = value.recipientName.trim()
+  const phone = value.phone.trim()
+  const streetAddress = value.streetAddress.trim()
+  const city = value.city.trim()
+  const district = value.district.trim()
+  const postalCode = (value.postalCode ?? "").trim()
+  const deliveryInstructions = (value.deliveryInstructions ?? "").trim()
+  const phoneDigits = phone.replace(/\D/g, "")
+
+  if (recipientName.length < 2 || recipientName.length > 80) {
+    errors.recipientName = "Recipient name must be 2–80 characters."
+  }
+  if (!phone || !/^\+?[0-9\s\-()]+$/.test(phone) || phoneDigits.length < 10 || phoneDigits.length > 15) {
+    errors.phone = "Enter a valid phone number (10–15 digits)."
+  }
+  if (streetAddress.length < 3 || streetAddress.length > 300) {
+    errors.streetAddress = "Street address must be 3–300 characters."
+  }
+  if (city.length < 2 || city.length > 60) {
+    errors.city = "City must be 2–60 characters."
+  }
+  if (district.length < 2 || district.length > 60) {
+    errors.district = "District must be 2–60 characters."
+  }
+  if (postalCode.length > 20) {
+    errors.postalCode = "Postal code must be 20 characters or fewer."
+  }
+  if (deliveryInstructions.length > 500) {
+    errors.deliveryInstructions = "Delivery instructions must be 500 characters or fewer."
+  }
+  return errors
+}
 
 const memberSinceFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -35,6 +73,52 @@ interface ListingDetailsClientProps {
   seller: PublicSeller | null
 }
 
+function ShippingField({
+  label,
+  value,
+  error,
+  onChange,
+  type = "text",
+  inputMode,
+  autoComplete,
+  required = false,
+}: {
+  label: string
+  value: string
+  error?: string
+  onChange: (value: string) => void
+  type?: string
+  inputMode?: "tel" | "text"
+  autoComplete?: string
+  required?: boolean
+}) {
+  const inputId = `shipping-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
+  return (
+    <label htmlFor={inputId} className="block text-xs font-semibold text-charcoal">
+      {label}
+      <input
+        id={inputId}
+        type={type}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        required={required}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        className={cn(
+          "mt-1 h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-charcoal outline-none transition-colors placeholder:text-charcoal/35 focus:border-burgundy/50 focus:ring-2 focus:ring-burgundy/10",
+          error ? "border-red-400" : "border-burgundy/10 hover:border-burgundy/30",
+        )}
+      />
+      {error && (
+        <span role="alert" className="mt-1 block text-[11px] font-medium text-red-600">
+          {error}
+        </span>
+      )}
+    </label>
+  )
+}
+
 export function ListingDetailsClient({ listing, seller }: ListingDetailsClientProps) {
   const router = useRouter()
   const { user, hydrated } = useAuth()
@@ -43,7 +127,34 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
   const [isCreatingOrder, setIsCreatingOrder] = React.useState(false)
   const [isWishlistPending, setIsWishlistPending] = React.useState(false)
   const [buyError, setBuyError] = React.useState<string | null>(null)
+  const [showShippingForm, setShowShippingForm] = React.useState(false)
+  const [shipping, setShipping] = React.useState<ShippingAddressInput>({
+    recipientName: "",
+    phone: "",
+    streetAddress: "",
+    city: "",
+    district: "",
+    postalCode: "",
+    deliveryInstructions: "",
+  })
+  const [shippingErrors, setShippingErrors] = React.useState<
+    Partial<Record<keyof ShippingAddressInput, string>>
+  >({})
   const submittingRef = React.useRef(false)
+  const viewRecordedRef = React.useRef(false)
+
+  // Record exactly one popularity view per detail-page visit. This fires
+  // from the mounted client component only — server renders, list fetches,
+  // and previews never reach this effect — and the proxy/backend dedupe
+  // repeat visits from the same browser within 30 minutes.
+  React.useEffect(() => {
+    if (viewRecordedRef.current) return
+    viewRecordedRef.current = true
+    if (!OBJECT_ID_PATTERN.test(listing.id)) return
+    fetch(`/api/listings/${listing.id}/view`, { method: "POST", keepalive: true }).catch(
+      () => undefined,
+    )
+  }, [listing.id])
 
   async function handleToggleWishlist() {
     if (isWishlistPending) return
@@ -123,11 +234,35 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
       return
     }
 
+    // First click reveals the shipping-address form; the order (with its
+    // immutable address snapshot) is created only when the form validates.
+    if (!showShippingForm) {
+      setShipping((current) =>
+        current.recipientName.trim() ? current : { ...current, recipientName: user?.name ?? "" },
+      )
+      setShowShippingForm(true)
+      return
+    }
+
+    const nextErrors = validateShippingAddress(shipping)
+    setShippingErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
     submittingRef.current = true
     setIsCreatingOrder(true)
 
     try {
-      const { status, body } = await createOrder(listing.id)
+      const { status, body } = await createOrder(listing.id, {
+        recipientName: shipping.recipientName.trim(),
+        phone: shipping.phone.trim(),
+        streetAddress: shipping.streetAddress.trim(),
+        city: shipping.city.trim(),
+        district: shipping.district.trim(),
+        postalCode: shipping.postalCode?.trim() ? shipping.postalCode.trim() : null,
+        deliveryInstructions: shipping.deliveryInstructions?.trim()
+          ? shipping.deliveryInstructions.trim()
+          : null,
+      })
 
       if (status === 401) {
         const nextUrl = `/listing/${listing.id}`
@@ -336,6 +471,105 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
               >
                 {buyError}
               </p>
+            )}
+            {showShippingForm && (
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void handleBuyNow()
+                }}
+                className="space-y-3 rounded-2xl border border-burgundy/10 bg-warm-ivory/60 p-4"
+                aria-label="Shipping address"
+              >
+                <h3 className="text-sm font-bold text-charcoal">Shipping Address</h3>
+                <p className="text-xs leading-5 text-charcoal/55">
+                  Saved with your order and shown only to you and the seller fulfilling it.
+                </p>
+                <ShippingField
+                  label="Recipient full name"
+                  required
+                  value={shipping.recipientName}
+                  error={shippingErrors.recipientName}
+                  onChange={(value) =>
+                    setShipping((current) => ({ ...current, recipientName: value }))
+                  }
+                />
+                <ShippingField
+                  label="Phone number"
+                  required
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={shipping.phone}
+                  error={shippingErrors.phone}
+                  onChange={(value) =>
+                    setShipping((current) => ({ ...current, phone: value }))
+                  }
+                />
+                <ShippingField
+                  label="Street address"
+                  required
+                  value={shipping.streetAddress}
+                  error={shippingErrors.streetAddress}
+                  onChange={(value) =>
+                    setShipping((current) => ({ ...current, streetAddress: value }))
+                  }
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <ShippingField
+                    label="City"
+                    required
+                    value={shipping.city}
+                    error={shippingErrors.city}
+                    onChange={(value) =>
+                      setShipping((current) => ({ ...current, city: value }))
+                    }
+                  />
+                  <ShippingField
+                    label="District"
+                    required
+                    value={shipping.district}
+                    error={shippingErrors.district}
+                    onChange={(value) =>
+                      setShipping((current) => ({ ...current, district: value }))
+                    }
+                  />
+                </div>
+                <ShippingField
+                  label="Postal code (optional)"
+                  value={shipping.postalCode ?? ""}
+                  error={shippingErrors.postalCode}
+                  onChange={(value) =>
+                    setShipping((current) => ({ ...current, postalCode: value }))
+                  }
+                />
+                <ShippingField
+                  label="Delivery instructions (optional)"
+                  value={shipping.deliveryInstructions ?? ""}
+                  error={shippingErrors.deliveryInstructions}
+                  onChange={(value) =>
+                    setShipping((current) => ({ ...current, deliveryInstructions: value }))
+                  }
+                />
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isCreatingOrder}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-burgundy px-4 text-sm font-semibold text-white hover:bg-burgundy/90 disabled:opacity-60"
+                  >
+                    {isCreatingOrder ? "Creating Order…" : "Place Order"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isCreatingOrder}
+                    onClick={() => setShowShippingForm(false)}
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-burgundy/20 bg-white px-4 text-sm font-semibold text-burgundy hover:bg-warm-ivory disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             )}
             <button
               type="button"

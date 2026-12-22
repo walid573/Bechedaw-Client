@@ -5,8 +5,15 @@ export type AdminSellerStatus = "none" | "pending" | "approved" | "rejected"
 export type AdminListingStatus = "pending" | "active" | "rejected" | "sold"
 export type SellerApplicationStatus = "pending" | "approved" | "rejected"
 
-export type AdminOrderStatus = "pending" | "paid" | "delivered" | "failed" | "cancelled"
+export type AdminOrderStatus =
+  | "pending"
+  | "confirmed"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "refunded"
 export type AdminPaymentStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
+export type AdminRefundStatus = "none" | "processing" | "succeeded" | "failed"
 export type AdminPaymentProvider = "stripe"
 export type AdminDateRange = "all" | "7d" | "30d" | "90d"
 export type AdminSortOrder = "newest" | "oldest"
@@ -17,6 +24,12 @@ export interface AdminOrderItem {
   orderNumber: string
   createdAt: string
   orderStatus: AdminOrderStatus
+  /** Snapshot address for admin oversight (admin DTOs only). */
+  shippingAddress: import("@/lib/api/orders").ShippingAddressDto | null
+  confirmedAt: string | null
+  shippedAt: string | null
+  deliveredAt: string | null
+  refundedAt: string | null
   amount: number
   currency: string
   listing: { title: string; price: number; image: string } | null
@@ -28,16 +41,20 @@ export interface AdminOrderItem {
     provider: string
     transactionId: string | null
     paidAt: string | null
+    refundStatus: AdminRefundStatus
+    refundId: string | null
+    refundedAt: string | null
   } | null
 }
 
 export interface AdminOrdersCounts {
   total: number
   pending: number
-  paid: number
+  confirmed: number
+  shipped: number
   delivered: number
-  failed: number
   cancelled: number
+  refunded: number
 }
 
 export interface AdminOrdersResponse {
@@ -67,20 +84,40 @@ export interface AdminPaymentItem {
   expiresAt: string | null
   requiresManualReview: boolean
   manualReviewReason: string | null
+  manualReviewResolvedAt: string | null
+  refundStatus: AdminRefundStatus
+  refundId: string | null
+  refundAmount: number | null
+  refundRequestedAt: string | null
+  refundedAt: string | null
+  refundFailedAt: string | null
+  refundFailureReason: string | null
+  refundEligible: boolean
+  refundIneligibleReason: string | null
   order: { orderNumber: string; orderStatus: AdminOrderStatus } | null
   listing: { title: string; image: string; price: number } | null
   buyer: { id: string; name: string; email: string } | null
+  seller: { id: string; name: string; email: string } | null
+}
+
+export interface AdminPaymentRefundResponse {
+  payment: AdminPaymentItem
+  outcome: "succeeded" | "processing" | "failed"
+  refundStatus: AdminRefundStatus
+  message: string
 }
 
 export interface AdminPaymentsTotals {
   /** Sum of every matching payment's amount ("processed volume"). */
   all: number
-  /** Sum of `paid` payments ("settled"). */
+  /** Sum of `paid` payments ("settled", excludes refunded). */
   paid: number
   /** Sum of `pending` payments ("awaiting confirmation"). */
   pending: number
   /** Sum of `failed` payments ("declined"). */
   failed: number
+  /** Sum of `refunded` payments (confirmed full refunds). */
+  refunded: number
 }
 
 export interface AdminPaymentsCounts {
@@ -90,6 +127,7 @@ export interface AdminPaymentsCounts {
   failed: number
   expired: number
   refunded: number
+  refundProcessing: number
   requiresManualReview: number
   totals: AdminPaymentsTotals
 }
@@ -160,6 +198,12 @@ export interface AdminSellerApplicationItem {
   reviewedBy: string | null
   reviewedAt: string | null
   reason: string | null
+  /** Safe metadata only; download via the admin-only document proxy. */
+  verificationDocument?: {
+    contentType: string
+    sizeBytes: number
+    uploadedAt: string
+  } | null
   createdAt: string
   updatedAt: string
 }
@@ -246,10 +290,11 @@ export interface AdminOverviewData {
   orders: {
     total: number
     pending: number
-    paid: number
+    confirmed: number
+    shipped: number
     delivered: number
-    failed: number
     cancelled: number
+    refunded: number
   }
   payments: {
     total: number
@@ -258,6 +303,7 @@ export interface AdminOverviewData {
     failed: number
     expired: number
     refunded: number
+    refundProcessing: number
     requiresManualReview: number
   }
   sellerApplications: {
@@ -269,6 +315,9 @@ export interface AdminOverviewData {
   reviews: { total: number; averageRating: number }
   revenue: {
     grossOrderAmount: number
+    grossPaidAmount: number
+    refundedAmount: number
+    netRetainedAmount: number
     settledPaymentAmount: number
     refundedPaymentAmount: number
     currency: string
@@ -851,10 +900,11 @@ export async function fetchAdminOrders(params: {
       counts: meta.counts ?? {
         total: json.data.length,
         pending: 0,
-        paid: 0,
+        confirmed: 0,
+        shipped: 0,
         delivered: 0,
-        failed: 0,
         cancelled: 0,
+        refunded: 0,
       },
     },
   }
@@ -864,6 +914,7 @@ export async function fetchAdminPayments(params: {
   search?: string
   status?: AdminPaymentStatus | ""
   provider?: AdminPaymentProvider | ""
+  refundStatus?: AdminRefundStatus | ""
   requiresManualReview?: "true" | "false" | ""
   dateRange?: AdminDateRange
   sort?: AdminSortOrder
@@ -874,6 +925,7 @@ export async function fetchAdminPayments(params: {
   if (params.search?.trim()) qs.set("search", params.search.trim())
   if (params.status) qs.set("status", params.status)
   if (params.provider) qs.set("provider", params.provider)
+  if (params.refundStatus) qs.set("refundStatus", params.refundStatus)
   if (params.requiresManualReview) qs.set("requiresManualReview", params.requiresManualReview)
   if (params.dateRange && params.dateRange !== "all") qs.set("dateRange", params.dateRange)
   if (params.sort && params.sort !== "newest") qs.set("sort", params.sort)
@@ -897,11 +949,27 @@ export async function fetchAdminPayments(params: {
         failed: 0,
         expired: 0,
         refunded: 0,
+        refundProcessing: 0,
         requiresManualReview: 0,
-        totals: { all: 0, paid: 0, pending: 0, failed: 0 },
+        totals: { all: 0, paid: 0, pending: 0, failed: 0, refunded: 0 },
       },
     },
   }
+}
+
+/**
+ * Initiates an admin-only full refund for a stored payment. No amount,
+ * PaymentIntent or status is sent from the client — the backend derives all
+ * of it and only marks the payment/order refunded after Stripe confirms.
+ */
+export async function refundAdminPayment(
+  paymentId: string,
+): Promise<AdminPaymentRefundResponse> {
+  const json = await requestJson<AdminPaymentRefundResponse>(
+    `/api/admin/payments/${encodeURIComponent(paymentId)}/refund`,
+    { method: "POST" },
+  )
+  return { ...json.data, message: json.message || json.data.message }
 }
 
 export async function fetchPublicCategories(): Promise<Array<{ id: string; name: string; slug: string }>> {

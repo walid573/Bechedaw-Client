@@ -31,6 +31,8 @@ interface ProfileDraft {
   phone: string
   city: string
   bio: string
+  businessName: string
+  businessDescription: string
   language: "en" | "bn"
   currency: "BDT" | "USD"
 }
@@ -41,6 +43,8 @@ function draftFromProfile(profile: SellerProfile): ProfileDraft {
     phone: profile.phone ?? "",
     city: profile.city ?? "",
     bio: profile.bio ?? "",
+    businessName: profile.businessName ?? "",
+    businessDescription: profile.businessDescription ?? "",
     language: profile.language ?? "en",
     currency: profile.currency ?? "BDT",
   }
@@ -188,6 +192,32 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
       return
     }
 
+    const businessName = draft.businessName.trim()
+    const businessDescription = draft.businessDescription.trim()
+    const initialBusinessName = (profile.businessName ?? "").trim()
+    const initialBusinessDescription = (profile.businessDescription ?? "").trim()
+
+    const businessNameChanged = businessName !== initialBusinessName
+    const businessDescriptionChanged = businessDescription !== initialBusinessDescription
+
+    if (businessNameChanged && (businessName.length < 2 || businessName.length > 100)) {
+      setFeedback({
+        tone: "error",
+        message: "Business name must be between 2 and 100 characters.",
+      })
+      return
+    }
+    if (
+      businessDescriptionChanged &&
+      (businessDescription.length < 20 || businessDescription.length > 1000)
+    ) {
+      setFeedback({
+        tone: "error",
+        message: "Business description must be between 20 and 1000 characters.",
+      })
+      return
+    }
+
     const payload: SellerProfileUpdate = {
       name,
       phone,
@@ -196,6 +226,10 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
       language: draft.language,
       currency: draft.currency,
     }
+    // Only send business fields when changed so legacy approved profiles with
+    // empty business fields can still edit unrelated personal details.
+    if (businessNameChanged) payload.businessName = businessName
+    if (businessDescriptionChanged) payload.businessDescription = businessDescription
 
     setSaving(true)
     setFeedback(null)
@@ -387,19 +421,69 @@ export function SellerProfile({ profile }: { profile: SellerProfile }) {
               />
             </div>
             {editing && (
-              <div className="sm:col-span-2">
-                <label htmlFor="profile-bio" className="mb-1.5 block text-xs font-semibold text-charcoal">
-                  Short bio <span className="font-normal text-charcoal/45">(optional)</span>
-                </label>
-                <textarea
-                  id="profile-bio"
-                  value={draft.bio}
-                  maxLength={300}
-                  rows={2}
-                  placeholder="Tell buyers a little about yourself"
-                  onChange={(event) => setField("bio", event.target.value)}
-                  className={cn(fieldClass(false), "h-auto py-2.5")}
-                />
+              <>
+                <div className="sm:col-span-2">
+                  <label htmlFor="profile-businessName" className="mb-1.5 block text-xs font-semibold text-charcoal">
+                    Business Name
+                  </label>
+                  <input
+                    id="profile-businessName"
+                    type="text"
+                    value={draft.businessName}
+                    maxLength={100}
+                    placeholder="e.g., Crafty Corner BD"
+                    onChange={(event) => setField("businessName", event.target.value)}
+                    className={fieldClass(false)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="profile-businessDescription" className="mb-1.5 block text-xs font-semibold text-charcoal">
+                    Business Description
+                  </label>
+                  <textarea
+                    id="profile-businessDescription"
+                    value={draft.businessDescription}
+                    maxLength={1000}
+                    rows={3}
+                    placeholder="Describe your business and the products you sell (20–1000 characters)"
+                    onChange={(event) => setField("businessDescription", event.target.value)}
+                    className={cn(fieldClass(false), "h-auto py-2.5")}
+                  />
+                  <p className="mt-1 text-[11px] leading-4 text-charcoal/45">
+                    Shown on your public seller profile. Between 20 and 1000 characters.
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="profile-bio" className="mb-1.5 block text-xs font-semibold text-charcoal">
+                    Short bio <span className="font-normal text-charcoal/45">(optional)</span>
+                  </label>
+                  <textarea
+                    id="profile-bio"
+                    value={draft.bio}
+                    maxLength={300}
+                    rows={2}
+                    placeholder="Tell buyers a little about yourself"
+                    onChange={(event) => setField("bio", event.target.value)}
+                    className={cn(fieldClass(false), "h-auto py-2.5")}
+                  />
+                </div>
+              </>
+            )}
+            {!editing && (draft.businessName || draft.businessDescription) && (
+              <div className="sm:col-span-2 rounded-xl border border-burgundy/10 bg-warm-ivory/40 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-burgundy">
+                  Business Information
+                </p>
+                {draft.businessName && (
+                  <p className="mt-2 text-sm font-semibold text-charcoal">
+                    {draft.businessName}
+                  </p>
+                )}
+                {draft.businessDescription && (
+                  <p className="mt-1 text-xs leading-5 text-charcoal/65">
+                    {draft.businessDescription}
+                  </p>
+                )}
               </div>
             )}
           </div>

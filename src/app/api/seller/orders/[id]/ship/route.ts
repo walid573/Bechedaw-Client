@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server"
 import { backendRequest } from "@/lib/api/server"
-import type { DeliveredOrder } from "@/lib/api/seller"
+import type { ShippedOrder } from "@/lib/api/seller"
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
 
 /**
- * Proxies "Mark delivered" from the seller Orders page to
- * `POST /api/v1/orders/:id/deliver` on the Express API.
+ * Proxies "Mark as shipped" from the seller Orders page to
+ * `POST /api/v1/orders/:id/ship` on the Express API.
  *
  * The JWT is obtained server-side from the Better Auth session cookie, so the
  * token never reaches the browser. The backend enforces that only the seller
- * who owns the order can deliver it, and only while it is `paid`.
+ * who owns the order can ship it, and only while it is `confirmed`.
  */
 export async function POST(
   _request: Request,
@@ -29,8 +29,8 @@ export async function POST(
     )
   }
 
-  const { status, body } = await backendRequest<DeliveredOrder>(
-    `/api/v1/orders/${encodeURIComponent(id)}/deliver`,
+  const { status, body } = await backendRequest<ShippedOrder>(
+    `/api/v1/orders/${encodeURIComponent(id)}/ship`,
     { method: "POST" },
   )
 

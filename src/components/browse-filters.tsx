@@ -1,22 +1,18 @@
 "use client"
 
+import * as React from "react"
 import type { FormEvent, ReactNode } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
+import { fetchCategories, type CategorySummary } from "@/lib/api/seller"
 
-const categories = [
-  { label: "Electronics", value: "electronics" },
-  { label: "Fashion & Clothing", value: "fashion" },
-  { label: "Home & Living", value: "home" },
-  { label: "Books & Education", value: "books" },
-  { label: "Vehicles & Accessories", value: "vehicles" },
-  { label: "Sports & Outdoors", value: "sports" },
-]
-
+// Condition values mirror the backend enum exactly
+// (new | like_new | good | fair); "Used" listings are stored as `fair`.
 const conditions = [
-  { label: "Like New", value: "like-new" },
+  { label: "New", value: "new" },
+  { label: "Like New", value: "like_new" },
   { label: "Good", value: "good" },
-  { label: "Used", value: "used" },
+  { label: "Used", value: "fair" },
 ]
 
 const locations = [
@@ -30,26 +26,37 @@ const locations = [
   "Mymensingh",
 ]
 
-const sellerTypes = [
-  { label: "All Listings", value: "" },
-  { label: "Individual Sellers", value: "individual" },
-  { label: "Business Sellers", value: "business" },
-]
-
 // URL params owned by this component. Everything else (q, sort) is preserved.
-const FILTER_KEYS = ["category", "min", "max", "condition", "location", "seller"]
+const FILTER_KEYS = ["category", "minPrice", "maxPrice", "condition", "location"]
 
 export function BrowseFilters() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
+  // Categories come from the public categories API so labels/slugs always
+  // match the database — including categories created later by admins.
+  // Nothing is hardcoded; a failed load simply leaves only "All Categories".
+  const [categories, setCategories] = React.useState<CategorySummary[]>([])
+  React.useEffect(() => {
+    let active = true
+    fetchCategories()
+      .then(({ body }) => {
+        if (!active || !body.success) return
+        setCategories(body.data ?? [])
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
   const selectedCategories = searchParams.getAll("category")
   const selectedConditions = searchParams.getAll("condition")
-  const minPrice = searchParams.get("min") ?? ""
-  const maxPrice = searchParams.get("max") ?? ""
+  const minPrice = searchParams.get("minPrice") ?? ""
+  const maxPrice = searchParams.get("maxPrice") ?? ""
   const location = searchParams.get("location") ?? ""
-  const sellerType = searchParams.get("seller") ?? ""
+  const [priceError, setPriceError] = React.useState<string | null>(null)
 
   function push(params: URLSearchParams) {
     params.delete("page") // any filter change should return to page 1
@@ -84,15 +91,23 @@ export function BrowseFilters() {
   function applyPrice(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    let min = String(data.get("min") ?? "").trim()
-    let max = String(data.get("max") ?? "").trim()
-    if (min && max && Number(min) > Number(max)) [min, max] = [max, min]
+    const min = String(data.get("minPrice") ?? "").trim()
+    const max = String(data.get("maxPrice") ?? "").trim()
+
+    if (min && max && Number(min) > Number(max)) {
+      setPriceError("Minimum price cannot be greater than maximum price.")
+      return
+    }
+    setPriceError(null)
 
     const params = new URLSearchParams(searchParams.toString())
-    if (min) params.set("min", min)
-    else params.delete("min")
-    if (max) params.set("max", max)
-    else params.delete("max")
+    if (min) params.set("minPrice", min)
+    else params.delete("minPrice")
+    if (max) params.set("maxPrice", max)
+    else params.delete("maxPrice")
+    // Legacy sidebar keys must never linger alongside the canonical ones.
+    params.delete("min")
+    params.delete("max")
     push(params)
   }
 
@@ -125,14 +140,17 @@ export function BrowseFilters() {
             setParam("category", "")
           }}
         />
-        {categories.map((c) => (
-          <CheckRow
-            key={c.value}
-            label={c.label}
-            checked={selectedCategories.includes(c.value)}
-            onChange={() => toggleParam("category", c.value)}
-          />
-        ))}
+        {categories.map((c) => {
+          const value = c.slug ?? c.id
+          return (
+            <CheckRow
+              key={c.id}
+              label={c.name}
+              checked={selectedCategories.includes(value)}
+              onChange={() => toggleParam("category", value)}
+            />
+          )
+        })}
       </FilterSection>
 
       {/* Price range — key resets the inputs when the URL values change */}
@@ -143,7 +161,7 @@ export function BrowseFilters() {
               Min (৳)
               <input
                 type="number"
-                name="min"
+                name="minPrice"
                 min={0}
                 inputMode="numeric"
                 defaultValue={minPrice}
@@ -155,7 +173,7 @@ export function BrowseFilters() {
               Max (৳)
               <input
                 type="number"
-                name="max"
+                name="maxPrice"
                 min={0}
                 inputMode="numeric"
                 defaultValue={maxPrice}
@@ -164,6 +182,11 @@ export function BrowseFilters() {
               />
             </label>
           </div>
+          {priceError && (
+            <p role="alert" className="text-xs font-medium text-red-600">
+              {priceError}
+            </p>
+          )}
           <button
             type="submit"
             className="h-8 w-full rounded-md border border-charcoal/10 bg-[#FEF4F0] text-xs font-semibold text-burgundy hover:bg-burgundy hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
@@ -208,27 +231,6 @@ export function BrowseFilters() {
         </div>
       </FilterSection>
 
-      {/* Listing type */}
-      <FilterSection title="Listing Type">
-        <fieldset className="space-y-2.5">
-          <legend className="sr-only">Listing type</legend>
-          {sellerTypes.map((t) => (
-            <label
-              key={t.value || "all"}
-              className="flex cursor-pointer items-center gap-2.5 text-[13px] text-charcoal"
-            >
-              <input
-                type="radio"
-                name="seller"
-                checked={sellerType === t.value}
-                onChange={() => setParam("seller", t.value)}
-                className="size-4 shrink-0 cursor-pointer accent-burgundy"
-              />
-              {t.label}
-            </label>
-          ))}
-        </fieldset>
-      </FilterSection>
     </aside>
   )
 }

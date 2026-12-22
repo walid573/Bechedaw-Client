@@ -18,6 +18,10 @@ export interface PublicSeller {
   /** Display location, e.g. "Dhaka, BD" or "Bangladesh". */
   location: string
   bio: string
+  /** Approved public business name ("" when not set). */
+  businessName?: string
+  /** Approved public business description ("" when not set). */
+  businessDescription?: string
   sellerStatus: "approved"
   /** ISO-8601 timestamp, or null when unavailable. */
   memberSince: string | null

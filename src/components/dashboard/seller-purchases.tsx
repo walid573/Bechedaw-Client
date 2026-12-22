@@ -33,10 +33,11 @@ type StatusFilter = "all" | OrderStatus
 const STATUS_TABS: Array<{ value: StatusFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
-  { value: "paid", label: "Paid" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "shipped", label: "Shipped" },
   { value: "delivered", label: "Delivered" },
-  { value: "failed", label: "Failed" },
   { value: "cancelled", label: "Cancelled" },
+  { value: "refunded", label: "Refunded" },
 ]
 
 const focusRing =

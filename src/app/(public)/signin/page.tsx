@@ -272,7 +272,11 @@ function SignInContent() {
       <p className="mt-6 text-center text-sm text-charcoal/60">
         Don&apos;t have an account?{" "}
         <Link
-          href="/signup"
+          href={
+            rawNext && getSafeNextPath(rawNext)
+              ? `/signup?next=${encodeURIComponent(rawNext)}`
+              : "/signup"
+          }
           className="rounded font-semibold text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
         >
           Create Account

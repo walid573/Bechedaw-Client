@@ -31,12 +31,26 @@ export function destinationForNotification(notification: Notification): {
     case "listing_rejected":
       return id ? { href: `/listing/${id}`, label: "View listing" } : null
     case "new_order":
+    case "payment_received":
+    case "order_delivered":
+    case "order_cancelled":
       return id
         ? { href: `/dashboard/seller/orders/${id}`, label: "View order" }
         : null
     case "payment_success":
+    case "order_confirmed":
+    case "order_shipped":
+    case "order_expired":
       return id
         ? { href: `/dashboard/buyer/orders/${id}`, label: "View order" }
+        : null
+    case "refund_completed":
+      return id
+        ? { href: `/dashboard/buyer/orders/${id}`, label: "View order" }
+        : null
+    case "order_refunded":
+      return id
+        ? { href: `/dashboard/seller/orders/${id}`, label: "View order" }
         : null
     case "seller_application_approved":
     case "seller_application_rejected":

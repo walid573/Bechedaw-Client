@@ -21,8 +21,12 @@ const API_BASE = (
 ).replace(/\/+$/, "")
 
 interface BackendInit {
-  method?: "GET" | "POST" | "PATCH" | "DELETE"
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
   body?: unknown
+  /** Raw binary body (e.g. private verification document upload). */
+  rawBody?: ArrayBuffer | Uint8Array
+  /** Extra/override request headers. */
+  headers?: Record<string, string>
 }
 
 export interface BackendResult<T> {
@@ -73,16 +77,22 @@ export async function backendRequest<T>(
     }
   }
 
-  const hasBody = init?.body !== undefined
+  const hasJsonBody = init?.body !== undefined
+  const hasRawBody = init?.rawBody !== undefined
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method: init?.method ?? "GET",
       headers: {
         accept: "application/json",
         Authorization: `Bearer ${token}`,
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        ...(hasJsonBody ? { "Content-Type": "application/json" } : {}),
+        ...init?.headers,
       },
-      body: hasBody ? JSON.stringify(init?.body) : undefined,
+      body: hasRawBody
+        ? (init?.rawBody as BodyInit)
+        : hasJsonBody
+          ? JSON.stringify(init?.body)
+          : undefined,
       cache: "no-store",
     })
 
@@ -133,4 +143,73 @@ export async function backendFetch<T>(
 ): Promise<ApiResponse<T>> {
   const { body } = await backendRequest<T>(path, init)
   return body
+}
+
+function jsonFailure(message: string, code: string): ApiError {
+  return { success: false, message, error: { code } }
+}
+
+/**
+ * Authenticated raw/binary GET proxy (e.g. admin-only verification document
+ * downloads). Forwards only safe response headers and never buffers the body.
+ */
+export async function backendRawResponse(path: string): Promise<Response> {
+  const token = await getServerAuthToken()
+  if (!token) {
+    return new Response(
+      JSON.stringify(
+        jsonFailure(
+          "Your session has expired. Please sign in again to continue.",
+          "UNAUTHENTICATED",
+        ),
+      ),
+      { status: 401, headers: { "content-type": "application/json" } },
+    )
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "GET",
+      headers: {
+        accept: "*/*",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    })
+
+    const forwarded = new Headers()
+    for (const name of [
+      "content-type",
+      "content-disposition",
+      "content-length",
+      "x-content-type-options",
+      "cache-control",
+      "content-security-policy",
+      "referrer-policy",
+    ] as const) {
+      const value = res.headers.get(name)
+      if (value !== null) forwarded.set(name, value)
+    }
+    if (!forwarded.has("content-type")) {
+      forwarded.set("content-type", "application/octet-stream")
+    }
+    if (!forwarded.has("cache-control") && res.ok) {
+      forwarded.set("cache-control", "private, no-store")
+    }
+    if (!forwarded.has("x-content-type-options")) {
+      forwarded.set("x-content-type-options", "nosniff")
+    }
+
+    return new Response(res.body, { status: res.status, headers: forwarded })
+  } catch {
+    return new Response(
+      JSON.stringify(
+        jsonFailure(
+          "We couldn't reach the Bechedaw server. Please try again.",
+          "NETWORK_ERROR",
+        ),
+      ),
+      { status: 502, headers: { "content-type": "application/json" } },
+    )
+  }
 }

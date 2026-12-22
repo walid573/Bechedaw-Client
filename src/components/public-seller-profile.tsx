@@ -209,9 +209,19 @@ export function PublicSellerProfile({
             >
               About the Seller
             </h2>
+            {seller.businessName && (
+              <p className="mt-2 text-sm font-semibold text-burgundy">{seller.businessName}</p>
+            )}
             <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-charcoal/70">
-              {seller.bio || "This seller hasn't added a bio yet."}
+              {seller.businessDescription ||
+                seller.bio ||
+                "This seller hasn't added a bio yet."}
             </p>
+            {seller.businessDescription && seller.bio && (
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-charcoal/60">
+                {seller.bio}
+              </p>
+            )}
           </section>
 
           <section
@@ -225,6 +235,9 @@ export function PublicSellerProfile({
               Seller Information
             </h2>
             <dl className="mt-4 space-y-3 text-sm">
+              {seller.businessName && (
+                <InfoRow term="Business">{seller.businessName}</InfoRow>
+              )}
               <InfoRow term="Location">{seller.location}</InfoRow>
               {seller.sellerStatus === "approved" && (
                 <InfoRow term="Status">Approved Seller</InfoRow>

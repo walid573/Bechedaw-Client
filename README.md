@@ -10,7 +10,7 @@ marketplace for pre-owned goods. Pairs with the Express + MongoDB backend in
 - **Tailwind CSS v4** with shadcn/ui-style components (`src/components/ui`)
 - **BetterAuth** for email/password authentication (session handled on this
   origin; the Express backend receives a short-lived JWT via server proxies)
-- **Bun** as the package manager, test runner (`bun test`) and script runner
+- **Bun** as the package manager and script runner
 - **Recharts** for dashboard charts
 
 ## Getting started
@@ -50,7 +50,6 @@ session.
 | `bun run start` | Serve the production build |
 | `bun run lint` | ESLint |
 | `bunx tsc --noEmit` | Typecheck |
-| `bun test --isolate` | Unit/component tests (Bun test runner, jsdom-based) |
 
 ## Project structure
 
@@ -68,12 +67,6 @@ src/
 │   └── data/                # Server-side data loaders for public pages
 └── types/                   # Shared domain types
 ```
-
-## Testing
-
-Tests live at the repo root as `test-*.test.ts` files and run with Bun's
-built-in runner (`--isolate` gives each file a fresh module registry).
-Component tests use jsdom; API-layer tests stub `globalThis.fetch`.
 
 ## Documentation
 

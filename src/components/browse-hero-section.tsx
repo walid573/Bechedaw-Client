@@ -1,13 +1,34 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Search } from "lucide-react"
 
 const popularTags = ["iPhone", "Headphones", "Books", "Furniture", "Sneakers"]
 
 export function BrowseHeroSection() {
-  const q = useSearchParams().get("q") ?? ""
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const q = searchParams.get("q") ?? ""
+
+  // Preserve every active browse filter/sort in the current URL; only the
+  // keyword (and page, via removal) changes on a new search.
+  function hrefForQuery(nextQuery: string): string {
+    const params = new URLSearchParams(searchParams.toString())
+    if (nextQuery.trim()) params.set("q", nextQuery.trim())
+    else params.delete("q")
+    params.delete("page")
+    const qs = params.toString()
+    return qs ? `${pathname}?${qs}` : pathname
+  }
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = String(new FormData(event.currentTarget).get("q") ?? "")
+    router.push(hrefForQuery(value), { scroll: false })
+  }
 
   return (
     <section className="w-full border-b border-charcoal/10 bg-[#FEF4F0]" aria-labelledby="browse-heading">
@@ -33,7 +54,7 @@ export function BrowseHeroSection() {
         {/* key resets the input when the URL query changes */}
         <form
           key={q}
-          action="/browse"
+          onSubmit={submitSearch}
           role="search"
           className="mt-7 flex max-w-3xl items-center gap-2 rounded-xl border border-charcoal/10 bg-white p-1 shadow-sm focus-within:border-burgundy/40"
         >
@@ -59,7 +80,7 @@ export function BrowseHeroSection() {
           {popularTags.map((tag, index) => (
             <span key={tag} className="flex items-center gap-3">
               {index > 0 && <span className="text-charcoal/30" aria-hidden="true">·</span>}
-              <Link href={`/browse?q=${encodeURIComponent(tag)}`} className="font-medium text-burgundy hover:underline">
+              <Link href={hrefForQuery(tag)} className="font-medium text-burgundy hover:underline">
                 {tag}
               </Link>
             </span>

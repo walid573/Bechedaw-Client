@@ -32,20 +32,24 @@ const STATUS_BADGE: Record<OrderStatus, { label: string; className: string }> = 
     label: "Pending Payment",
     className: "border-amber-200 bg-amber-50 text-amber-800",
   },
-  paid: {
-    label: "Paid",
+  confirmed: {
+    label: "Confirmed",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  },
+  shipped: {
+    label: "Shipped",
     className: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   delivered: {
     label: "Delivered",
     className: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
-  failed: {
-    label: "Payment Failed",
-    className: "border-burgundy/20 bg-burgundy/5 text-burgundy",
-  },
   cancelled: {
     label: "Cancelled",
+    className: "border-charcoal/15 bg-charcoal/5 text-charcoal/65",
+  },
+  refunded: {
+    label: "Refunded",
     className: "border-charcoal/15 bg-charcoal/5 text-charcoal/65",
   },
 }
@@ -359,15 +363,19 @@ export default function CheckoutReviewPage() {
                     </div>
                   </dl>
 
-                  {order.status !== "pending" ? (
+                  {order.status !== "pending" || order.paymentStatus === "paid" ? (
                     <div className="mt-6 space-y-3">
                       <div
                         role="status"
                         className="rounded-xl border border-charcoal/10 bg-warm-ivory p-4 text-sm text-charcoal/75"
                       >
-                        {order.status === "paid" || order.status === "delivered"
-                          ? "This order has already been paid and cannot be charged again."
-                          : `This order is currently ${order.status} and cannot proceed to payment.`}
+                        {order.status === "pending" && order.paymentStatus === "paid"
+                          ? "Payment received — waiting for the seller to confirm your order."
+                          : order.status === "confirmed" ||
+                              order.status === "shipped" ||
+                              order.status === "delivered"
+                            ? "This order has already been paid and cannot be charged again."
+                            : `This order is currently ${order.status} and cannot proceed to payment.`}
                       </div>
                       <Link
                         href="/dashboard/buyer"

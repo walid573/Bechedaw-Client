@@ -2,42 +2,41 @@
 
 import { useMemo } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"
 import { ListingCard } from "@/components/listing-card"
 
 import type { Listing } from "@/lib/types"
 import { BrowseFilters } from "./browse-filters"
 import type { ListingsPaginationMeta } from "@/lib/data/public-listing"
 
+// Values are the backend `sort` enum values (validated by the API Zod schema):
+// newest | price_asc | price_desc | name_asc | name_desc | popularity | relevance.
 const sortOptions = [
-  { label: "Recently Added", value: "recently-added" },
-  { label: "Price: Low to High", value: "price-asc" },
-  { label: "Price: High to Low", value: "price-desc" },
-  { label: "Name: A to Z", value: "name-asc" },
-  { label: "Name: Z to A", value: "name-desc" },
-]
+  { label: "Newest first", value: "newest" },
+  { label: "Price: Low to High", value: "price_asc" },
+  { label: "Price: High to Low", value: "price_desc" },
+  { label: "Name: A to Z", value: "name_asc" },
+  { label: "Name: Z to A", value: "name_desc" },
+  { label: "Most Popular", value: "popularity" },
+] as const
 
-// Maps the frontend sort values to backend `sort` enum values.
-const SORT_TO_BACKEND: Record<string, string> = {
-  "recently-added": "newest",
-  "price-asc": "price_asc",
-  "price-desc": "price_desc",
-  "name-asc": "relevance",
-  "name-desc": "relevance",
-}
+const SORT_VALUES = new Set<string>(sortOptions.map((option) => option.value))
 
 interface ListingsPageProps {
   /** Server-fetched listings for the current page (falls back to mock below). */
   initialListings?: Listing[]
   /** Backend pagination metadata (page/total/totalPages/hasNext). */
   meta?: ListingsPaginationMeta
+  /** Non-null when the listings request failed; rendered as an error state. */
+  error?: string | null
 }
 
-export function ListingsPage({ initialListings = [], meta }: ListingsPageProps) {
+export function ListingsPage({ initialListings = [], meta, error = null }: ListingsPageProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const sort = searchParams.get("sort") ?? "recently-added"
+  const rawSort = searchParams.get("sort") ?? "newest"
+  const sort = SORT_VALUES.has(rawSort) ? rawSort : "newest"
 
   // URL params not owned by this component (filters live in BrowseFilters).
   const hasServerData = initialListings.length > 0 || meta !== undefined
@@ -49,7 +48,7 @@ export function ListingsPage({ initialListings = [], meta }: ListingsPageProps) 
 
   function changeSort(value: string) {
     const params = new URLSearchParams(searchParams.toString())
-    if (value === "recently-added") params.delete("sort")
+    if (value === "newest") params.delete("sort")
     else params.set("sort", value)
     params.delete("page")
     const qs = params.toString()
@@ -120,7 +119,26 @@ export function ListingsPage({ initialListings = [], meta }: ListingsPageProps) 
               </div>
             </div>
 
-            {listings.length === 0 ? (
+            {error ? (
+              <div
+                role="alert"
+                className="rounded-2xl border border-red-200 bg-white px-6 py-16 text-center"
+              >
+                <AlertCircle className="mx-auto size-9 text-red-600" aria-hidden="true" />
+                <p className="mt-3 text-base font-semibold text-charcoal">
+                  We couldn&apos;t load these listings
+                </p>
+                <p className="mx-auto mt-1 max-w-md text-sm text-charcoal/60">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => router.refresh()}
+                  className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-burgundy px-5 text-xs font-semibold text-white hover:bg-burgundy/90"
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  Retry
+                </button>
+              </div>
+            ) : listings.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-charcoal/15 bg-white px-6 py-16 text-center">
                 <p className="text-base font-semibold text-charcoal">
                   {hasServerData ? "No listings match these filters" : "No listings found"}

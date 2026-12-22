@@ -58,7 +58,7 @@ export default function TermsPage() {
                 Payments are processed through Stripe Checkout in test mode. Bechedaw does not store full card details.
               </li>
               <li>
-                A listing is marked sold when payment is confirmed. Payment confirmation comes from Stripe webhooks, not from the browser.
+                A listing is marked sold when the seller confirms a paid order. Payment itself is confirmed by Stripe webhooks, not by the browser.
               </li>
               <li>
                 You may review only an order that has been delivered, and only once per order.

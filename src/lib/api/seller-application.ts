@@ -1,4 +1,5 @@
 import type { ApiResponse } from "@/lib/api/types"
+import type { SellerVerificationDocumentMetadata } from "@/lib/api/seller-document"
 
 export type SellerApplicationStatus = "pending" | "approved" | "rejected"
 
@@ -18,6 +19,8 @@ export interface SellerApplicationOwn {
   submittedAt: string
   reviewedAt: string | null
   reason: string | null
+  /** Safe metadata only; never contains storage ids or URLs. */
+  verificationDocument?: SellerVerificationDocumentMetadata | null
 }
 
 export class SellerApplicationApiError extends Error {

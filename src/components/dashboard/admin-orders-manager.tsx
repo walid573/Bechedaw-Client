@@ -30,18 +30,21 @@ import {
   type AdminOrderItem,
   type AdminOrderStatus,
   type AdminPaymentStatus,
+  type AdminRefundStatus,
 } from "@/lib/api/admin"
 
 type OrderStatus = AdminOrderStatus
 type PaymentStatus = AdminPaymentStatus
+type RefundStatus = AdminRefundStatus
 
 const STATUS_TABS: Array<{ label: string; value: OrderStatus | "" }> = [
   { label: "All Orders", value: "" },
   { label: "Pending", value: "pending" },
-  { label: "Paid", value: "paid" },
+  { label: "Confirmed", value: "confirmed" },
+  { label: "Shipped", value: "shipped" },
   { label: "Delivered", value: "delivered" },
-  { label: "Failed", value: "failed" },
   { label: "Cancelled", value: "cancelled" },
+  { label: "Refunded", value: "refunded" },
 ]
 
 const focusRing =
@@ -71,14 +74,21 @@ function OrderStatusBadge({ status }: { status: OrderStatus }) {
       </span>
     )
   }
-  if (status === "paid") {
+  if (status === "confirmed") {
     return (
       <span className="inline-flex items-center rounded-full border border-[#E5D4CE] bg-[#FDF2EE] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-burgundy">
-        PAID
+        CONFIRMED
       </span>
     )
   }
-  if (status === "failed" || status === "cancelled") {
+  if (status === "shipped") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-[#F1D4CA] bg-[#FDF1EC] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-burgundy">
+        SHIPPED
+      </span>
+    )
+  }
+  if (status === "cancelled" || status === "refunded") {
     return (
       <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
         {status.toUpperCase()}
@@ -121,6 +131,31 @@ function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   )
 }
 
+function RefundStatusBadge({ status }: { status: RefundStatus | null | undefined }) {
+  if (!status || status === "none") {
+    return <span className="text-xs text-[#8B8585]">—</span>
+  }
+  if (status === "processing") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+        PROCESSING
+      </span>
+    )
+  }
+  if (status === "succeeded") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+        REFUNDED
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
+      FAILED
+    </span>
+  )
+}
+
 const PAGE_LIMIT = 6
 
 export function AdminOrdersManager() {
@@ -128,10 +163,11 @@ export function AdminOrdersManager() {
   const [counts, setCounts] = React.useState<AdminOrdersCounts>({
     total: 0,
     pending: 0,
-    paid: 0,
+    confirmed: 0,
+    shipped: 0,
     delivered: 0,
-    failed: 0,
     cancelled: 0,
+    refunded: 0,
   })
 
   const [searchInput, setSearchInput] = React.useState("")
@@ -359,12 +395,12 @@ export function AdminOrdersManager() {
             >
               {counts.pending}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">Awaiting payment confirmation</p>
+            <p className="mt-1 text-[11px] text-[#8B8585]">Awaiting payment or seller confirmation</p>
           </div>
 
           <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#8B8585]">Paid Orders</p>
+              <p className="text-xs font-medium text-[#8B8585]">Confirmed Orders</p>
               <span className="flex size-8 items-center justify-center rounded-full bg-warm-ivory text-burgundy">
                 <CreditCard className="size-4" aria-hidden="true" />
               </span>
@@ -373,9 +409,9 @@ export function AdminOrdersManager() {
               className="mt-2 text-3xl font-bold text-burgundy"
               style={{ fontFamily: "var(--font-admin-heading)" }}
             >
-              {counts.paid}
+              {counts.confirmed}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">Awaiting seller delivery</p>
+            <p className="mt-1 text-[11px] text-[#8B8585]">Awaiting shipment</p>
           </div>
 
           <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
@@ -579,6 +615,7 @@ export function AdminOrdersManager() {
                     <th className="px-4 py-3.5">Amount</th>
                     <th className="px-4 py-3.5">Order Status</th>
                     <th className="px-4 py-3.5">Payment Status</th>
+                    <th className="px-4 py-3.5">Refund Status</th>
                     <th className="px-4 py-3.5">Created Date</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -624,6 +661,9 @@ export function AdminOrdersManager() {
                       </td>
                       <td className="px-4 py-3.5">
                         {order.payment ? <PaymentStatusBadge status={order.payment.status} /> : <span className="text-xs text-[#8B8585]">—</span>}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <RefundStatusBadge status={order.payment?.refundStatus} />
                       </td>
                       <td className="px-4 py-3.5 text-xs text-[#8B8585]">
                         {formatDate(order.createdAt)}
@@ -683,7 +723,10 @@ export function AdminOrdersManager() {
                       Buyer: <strong className="text-charcoal">{order.buyer?.name ?? "—"}</strong> · Seller:{" "}
                       <strong className="text-charcoal">{order.seller?.name ?? "—"}</strong>
                     </span>
-                    {order.payment ? <PaymentStatusBadge status={order.payment.status} /> : <span className="text-xs text-[#8B8585]">—</span>}
+                    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      {order.payment ? <PaymentStatusBadge status={order.payment.status} /> : <span className="text-xs text-[#8B8585]">—</span>}
+                      <RefundStatusBadge status={order.payment?.refundStatus} />
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1 text-xs">
@@ -870,6 +913,52 @@ export function AdminOrdersManager() {
                       {formatBdt(selectedOrder.amount)} {selectedOrder.currency}
                     </dd>
                   </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Confirmed At</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedOrder.confirmedAt)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Shipped At</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedOrder.shippedAt)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Delivered At</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedOrder.deliveredAt)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Refunded At</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedOrder.refundedAt)}
+                    </dd>
+                  </div>
+                  {selectedOrder.shippingAddress && (
+                    <div className="border-t border-[#F3E7E2] pt-2.5">
+                      <dt className="text-[#8B8585]">Shipping Address</dt>
+                      <dd className="mt-1 leading-5 text-charcoal">
+                        {selectedOrder.shippingAddress.recipientName} ·{" "}
+                        {selectedOrder.shippingAddress.phone}
+                        <br />
+                        {selectedOrder.shippingAddress.streetAddress},{" "}
+                        {selectedOrder.shippingAddress.district},{" "}
+                        {selectedOrder.shippingAddress.city}
+                        {selectedOrder.shippingAddress.postalCode
+                          ? ` ${selectedOrder.shippingAddress.postalCode}`
+                          : ""}
+                        {selectedOrder.shippingAddress.deliveryInstructions && (
+                          <>
+                            <br />
+                            {selectedOrder.shippingAddress.deliveryInstructions}
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
 
                 <dl className="space-y-2.5 rounded-xl border border-[#F3E7E2] bg-white p-4 text-xs">
@@ -898,6 +987,18 @@ export function AdminOrdersManager() {
                     <dt className="text-[#8B8585]">Payment Date</dt>
                     <dd className="font-semibold text-charcoal">
                       {formatDate(selectedOrder.payment?.paidAt ?? null)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Refund Status</dt>
+                    <dd>
+                      <RefundStatusBadge status={selectedOrder.payment?.refundStatus} />
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Refunded Date</dt>
+                    <dd className="font-semibold text-charcoal">
+                      {formatDate(selectedOrder.payment?.refundedAt ?? null)}
                     </dd>
                   </div>
                 </dl>

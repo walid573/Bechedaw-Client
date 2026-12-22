@@ -1,5 +1,5 @@
 import type { ApiResponse } from "@/lib/api/types"
-import type { ClientApiResult, OrderListingSummary, OrderPartySummary, OrderStatus } from "@/lib/api/orders"
+import type { ClientApiResult, OrderListingSummary, OrderPartySummary, OrderStatus, PaymentStatus } from "@/lib/api/orders"
 
 export interface BuyerMarketplaceProfile {
   id: string
@@ -30,10 +30,11 @@ export interface BuyerProfileUpdateInput {
 export interface BuyerOrderSummary {
   totalOrders: number
   pendingOrders: number
-  paidOrders: number
+  confirmedOrders: number
+  shippedOrders: number
   deliveredOrders: number
   cancelledOrders: number
-  failedOrders: number
+  refundedOrders: number
   totalSpent: number
 }
 
@@ -41,6 +42,7 @@ export interface BuyerOrderRow {
   id: string
   orderNumber: string
   status: OrderStatus
+  paymentStatus: PaymentStatus | null
   amount: number
   currency: string
   paymentId: string | null
@@ -183,6 +185,22 @@ export async function cancelBuyerOrder(
   }>
 > {
   return requestJson(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+  })
+}
+
+/** Buyer confirms receipt of a shipped order (shipped → delivered). */
+export async function confirmDelivery(
+  orderId: string,
+): Promise<
+  ClientApiResult<{
+    id: string
+    orderNumber: string
+    status: "delivered"
+    deliveredAt: string
+  }>
+> {
+  return requestJson(`/api/orders/${encodeURIComponent(orderId)}/confirm-delivery`, {
     method: "POST",
   })
 }

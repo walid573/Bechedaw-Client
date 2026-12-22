@@ -81,6 +81,8 @@ const STATUS_LABELS: Record<string, string> = {
   sold: "Sold",
   rejected: "Rejected",
   paid: "Paid",
+  confirmed: "Confirmed",
+  shipped: "Shipped",
   delivered: "Delivered",
   failed: "Failed",
   cancelled: "Cancelled",
@@ -398,9 +400,11 @@ export function AdminOverview() {
               <KpiCard
                 label="Total Orders"
                 value={formatCount(data.orders.total)}
-                detail={`${formatCount(data.orders.paid)} paid · ${formatCount(
-                  data.orders.delivered,
-                )} delivered · ${formatCount(data.orders.cancelled)} cancelled`}
+                detail={`${formatCount(data.orders.confirmed)} confirmed · ${formatCount(
+                  data.orders.shipped,
+                )} shipped · ${formatCount(data.orders.delivered)} delivered · ${formatCount(
+                  data.orders.cancelled,
+                )} cancelled · ${formatCount(data.orders.refunded)} refunded`}
               />
             </div>
           </section>
@@ -409,24 +413,26 @@ export function AdminOverview() {
           <section aria-label="Revenue and payment statistics">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
-                label="Gross Order Revenue"
-                value={formatBdt(data.revenue.grossOrderAmount)}
-                detail="Sum of paid and delivered order amounts"
+                label="Gross Paid"
+                value={formatBdt(data.revenue.grossPaidAmount)}
+                detail={`${formatCount(
+                  data.payments.paid + data.payments.refunded,
+                )} settled payments (includes refunded)`}
                 accent
               />
               <KpiCard
-                label="Settled Payments"
-                value={formatBdt(data.revenue.settledPaymentAmount)}
-                detail={`${formatCount(data.payments.paid)} paid of ${formatCount(
-                  data.payments.total,
-                )} payment records`}
+                label="Refunded"
+                value={formatBdt(data.revenue.refundedAmount)}
+                detail={`${formatCount(data.payments.refunded)} refunded · ${formatCount(
+                  data.payments.refundProcessing,
+                )} processing · ${data.payments.requiresManualReview} awaiting manual review`}
               />
               <KpiCard
-                label="Refunded"
-                value={formatBdt(data.revenue.refundedPaymentAmount)}
-                detail={`${formatCount(data.payments.refunded)} refunded · ${
-                  data.payments.requiresManualReview
-                } awaiting manual review`}
+                label="Net Retained"
+                value={formatBdt(data.revenue.netRetainedAmount)}
+                detail={`Gross paid minus confirmed refunds · ${formatBdt(
+                  data.revenue.grossOrderAmount,
+                )} order revenue (excludes refunded orders)`}
               />
               <KpiCard
                 label="Community Reviews"
@@ -451,7 +457,8 @@ export function AdminOverview() {
                   Marketplace Activity Over Time
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
-                  Monthly new listings and paid or delivered orders (last 6 months)
+                  Monthly new listings and order revenue from confirmed, shipped or delivered
+                  orders — excludes refunded and cancelled orders (last 6 months)
                 </p>
               </div>
               {chartHasData ? (

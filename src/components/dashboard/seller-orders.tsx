@@ -33,10 +33,11 @@ type StatusFilter = "all" | SellerOrderStatus
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
-  { value: "paid", label: "Paid" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "shipped", label: "Shipped" },
   { value: "delivered", label: "Delivered" },
-  { value: "failed", label: "Failed" },
   { value: "cancelled", label: "Cancelled" },
+  { value: "refunded", label: "Refunded" },
 ]
 
 const focusRing =
@@ -90,6 +91,28 @@ function OrderItemTitle({
   return <span className={className}>{order.listing.title}</span>
 }
 
+/** Ship-to snapshot for this seller's own order (never shown to anyone else). */
+function ShippingAddressText({ order }: { order: SellerOrderRow }) {
+  const address = order.shippingAddress
+  if (!address) {
+    return <p className="text-xs text-charcoal/45">No shipping address on this order</p>
+  }
+  return (
+    <div className="text-xs leading-5 text-charcoal/65">
+      <p className="font-semibold text-charcoal">
+        {address.recipientName} · {address.phone}
+      </p>
+      <p>
+        {address.streetAddress}, {address.district}, {address.city}
+        {address.postalCode ? ` ${address.postalCode}` : ""}
+      </p>
+      {address.deliveryInstructions && (
+        <p className="text-charcoal/50">{address.deliveryInstructions}</p>
+      )}
+    </div>
+  )
+}
+
 function OrderThumbnail({
   order,
   sizeClass,
@@ -122,35 +145,23 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
   const router = useRouter()
   const [status, setStatus] = React.useState<StatusFilter>("all")
   const [query, setQuery] = React.useState("")
-  const [deliveringId, setDeliveringId] = React.useState<string | null>(null)
+  const [busyOrderId, setBusyOrderId] = React.useState<string | null>(null)
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "error"
     message: string
   } | null>(null)
-  // Optimistically show a delivered order immediately after the API confirms,
-  // before the refreshed server payload arrives.
-  const [deliveredOverrides, setDeliveredOverrides] = React.useState<
-    Record<string, string>
-  >({})
   const searchInputRef = React.useRef<HTMLInputElement>(null)
 
-  const orders = React.useMemo<SellerOrderRow[]>(
-    () =>
-      initialOrders.map((order) => {
-        const deliveredAt = deliveredOverrides[order.id]
-        if (!deliveredAt || order.status !== "paid") return order
-        return { ...order, status: "delivered", deliveredAt }
-      }),
-    [initialOrders, deliveredOverrides],
-  )
+  const orders = initialOrders
 
   const statusCounts = React.useMemo(() => {
     const counts: Record<SellerOrderStatus, number> = {
       pending: 0,
-      paid: 0,
+      confirmed: 0,
+      shipped: 0,
       delivered: 0,
-      failed: 0,
       cancelled: 0,
+      refunded: 0,
     }
     for (const order of orders) counts[order.status] += 1
     return counts
@@ -159,14 +170,18 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
   const stats = React.useMemo(() => {
     let earned = 0
     for (const order of orders) {
-      if (order.status === "paid" || order.status === "delivered") {
+      if (
+        order.status === "confirmed" ||
+        order.status === "shipped" ||
+        order.status === "delivered"
+      ) {
         earned += order.amount
       }
     }
     return {
       total: orders.length,
       pending: statusCounts.pending,
-      paid: statusCounts.paid,
+      confirmed: statusCounts.confirmed,
       delivered: statusCounts.delivered,
       earned,
     }
@@ -200,12 +215,16 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
     searchInputRef.current?.focus()
   }
 
-  async function markDelivered(order: SellerOrderRow) {
-    if (deliveringId) return
-    setDeliveringId(order.id)
+  async function runOrderAction(order: SellerOrderRow, action: "confirm" | "ship") {
+    if (busyOrderId) return
+    setBusyOrderId(order.id)
     setFeedback(null)
+    const fallbackMessage =
+      action === "confirm"
+        ? "We couldn't confirm this order. Please try again."
+        : "We couldn't mark this order as shipped. Please try again."
     try {
-      const res = await fetch(`/api/seller/orders/${order.id}/deliver`, {
+      const res = await fetch(`/api/seller/orders/${order.id}/${action}`, {
         method: "POST",
       })
       let payload: unknown = null
@@ -227,23 +246,17 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
           payload !== null &&
           typeof (payload as { message?: unknown }).message === "string"
             ? (payload as { message: string }).message
-            : "We couldn't mark this order as delivered. Please try again."
+            : fallbackMessage
         setFeedback({ tone: "error", message: `${order.orderNumber}: ${message}` })
         return
       }
 
-      const deliveredAt =
-        typeof payload === "object" &&
-        payload !== null &&
-        typeof (payload as { data?: { deliveredAt?: unknown } }).data?.deliveredAt ===
-          "string"
-          ? (payload as { data: { deliveredAt: string } }).data.deliveredAt
-          : new Date().toISOString()
-
-      setDeliveredOverrides((current) => ({ ...current, [order.id]: deliveredAt }))
       setFeedback({
         tone: "success",
-        message: `${order.orderNumber} marked as delivered.`,
+        message:
+          action === "confirm"
+            ? `${order.orderNumber} confirmed.`
+            : `${order.orderNumber} marked as shipped.`,
       })
       router.refresh()
     } catch {
@@ -252,33 +265,59 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
         message: `${order.orderNumber}: We couldn't reach the server. Check your connection and try again.`,
       })
     } finally {
-      setDeliveringId(null)
+      setBusyOrderId(null)
     }
   }
 
   function renderAction(order: SellerOrderRow) {
-    if (order.status === "paid") {
-      const isDelivering = deliveringId === order.id
+    const busy = busyOrderId === order.id
+    const actionButtonClass = cn(
+      "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-burgundy px-3.5 text-xs font-semibold text-white shadow-[0_10px_20px_-14px_rgba(112,45,60,0.95)] transition-[background-color,scale,opacity] duration-150 ease-out hover:bg-burgundy/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
+      focusRing,
+    )
+
+    if (order.status === "pending" && order.paymentStatus === "paid") {
       return (
         <button
           type="button"
-          onClick={() => markDelivered(order)}
-          disabled={deliveringId !== null}
-          aria-label={`Mark ${order.orderNumber} as delivered`}
-          className={cn(
-            "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-burgundy px-3.5 text-xs font-semibold text-white shadow-[0_10px_20px_-14px_rgba(112,45,60,0.95)] transition-[background-color,scale,opacity] duration-150 ease-out hover:bg-burgundy/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
-            focusRing,
-          )}
+          onClick={() => void runOrderAction(order, "confirm")}
+          disabled={busyOrderId !== null}
+          aria-label={`Confirm ${order.orderNumber}`}
+          className={actionButtonClass}
         >
-          {isDelivering ? (
+          {busy ? (
             <>
               <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
-              Marking…
+              Confirming…
+            </>
+          ) : (
+            <>
+              <CircleCheck className="size-3.5" aria-hidden="true" />
+              Confirm order
+            </>
+          )}
+        </button>
+      )
+    }
+
+    if (order.status === "confirmed" && order.paymentStatus === "paid") {
+      return (
+        <button
+          type="button"
+          onClick={() => void runOrderAction(order, "ship")}
+          disabled={busyOrderId !== null}
+          aria-label={`Mark ${order.orderNumber} as shipped`}
+          className={actionButtonClass}
+        >
+          {busy ? (
+            <>
+              <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
+              Shipping…
             </>
           ) : (
             <>
               <Truck className="size-3.5" aria-hidden="true" />
-              Mark delivered
+              Mark as shipped
             </>
           )}
         </button>
@@ -289,12 +328,24 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
     if (order.status === "delivered") {
       const deliveredOn = formatOrderDate(order.deliveredAt)
       hint = deliveredOn ? `Delivered ${deliveredOn}` : "Delivered"
+    } else if (order.status === "shipped") {
+      const shippedOn = formatOrderDate(order.shippedAt)
+      hint = shippedOn
+        ? `Shipped ${shippedOn} — awaiting buyer confirmation`
+        : "Shipped — awaiting buyer confirmation"
+    } else if (order.status === "confirmed") {
+      hint = "Confirmed — ready to ship"
     } else if (order.status === "pending") {
-      hint = "Awaiting payment"
-    } else if (order.status === "failed") {
-      hint = "Payment failed"
+      hint =
+        order.paymentStatus === "failed"
+          ? "Payment failed — buyer can retry"
+          : order.paymentStatus === "expired"
+            ? "Checkout expired — buyer can retry"
+            : "Awaiting payment"
     } else if (order.status === "cancelled") {
       hint = "Cancelled"
+    } else if (order.status === "refunded") {
+      hint = "Refunded"
     }
 
     return (
@@ -313,17 +364,17 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
     },
     {
       key: "pending",
-      label: "Pending payment",
+      label: "Pending",
       value: String(stats.pending),
-      hint: "Waiting on the buyer",
+      hint: "Waiting on payment or confirmation",
       icon: Clock3,
       iconTone: "border border-burgundy/10 bg-warm-ivory text-charcoal/65",
     },
     {
       key: "ready",
-      label: "Ready to deliver",
-      value: String(stats.paid),
-      hint: "Paid — hand over to deliver",
+      label: "Ready to ship",
+      value: String(stats.confirmed),
+      hint: "Confirmed — mark as shipped",
       icon: Truck,
       iconTone: "bg-peach/40 text-burgundy",
     },
@@ -331,7 +382,7 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
       key: "earned",
       label: "Total earned",
       value: formatPrice(stats.earned, "BDT"),
-      hint: "From paid & delivered orders",
+      hint: "From confirmed, shipped & delivered orders",
       icon: Banknote,
       iconTone: "bg-charcoal text-warm-ivory",
     },
@@ -346,8 +397,8 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
             Orders
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-6 text-charcoal/60">
-            Track payments and hand over paid orders. Mark an order delivered once
-            the buyer has received it.
+            Confirm paid orders, ship them to the buyer&apos;s address, and track
+            delivery once the buyer confirms receipt.
           </p>
         </div>
         <Link
@@ -601,6 +652,9 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
                       </span>
                       {order.buyer.name}
                     </p>
+                    <div className="mt-2">
+                      <ShippingAddressText order={order} />
+                    </div>
                   </div>
                 </div>
 
@@ -638,6 +692,9 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-semibold">
                     Buyer
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 font-semibold">
+                    Ship to
                   </th>
                   <th scope="col" className="px-4 py-3.5 text-right font-semibold">
                     Amount
@@ -681,11 +738,19 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
                     <td className="whitespace-nowrap px-4 py-4 align-middle text-sm text-charcoal/75">
                       {order.buyer.name}
                     </td>
+                    <td className="max-w-[240px] px-4 py-4 align-middle">
+                      <ShippingAddressText order={order} />
+                    </td>
                     <td className="whitespace-nowrap px-4 py-4 text-right align-middle text-sm font-semibold tabular-nums text-charcoal">
                       {formatPrice(order.amount, order.currency)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 align-middle">
                       <StatusPill status={order.status} />
+                      {order.paymentStatus && (
+                        <p className="mt-1 text-[11px] capitalize text-charcoal/45">
+                          Payment: {order.paymentStatus}
+                        </p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-5 py-4 text-right align-middle">
                       {renderAction(order)}
@@ -702,8 +767,8 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
       {/* Small footnote for seller clarity */}
       <p className="flex items-start gap-1.5 text-xs leading-5 text-charcoal/45">
         <ArrowUpRight className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        Only paid orders can be marked as delivered. Failed and cancelled orders
-        stay in your history for reference.
+        Only paid pending orders can be confirmed, and only confirmed orders can
+        be shipped. Buyers confirm delivery themselves once an order arrives.
       </p>
     </div>
   )
