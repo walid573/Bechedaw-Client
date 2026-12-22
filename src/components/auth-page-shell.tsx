@@ -27,7 +27,7 @@ export function AuthPageShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
       <main className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-6">
-        <div className="w-full max-w-[440px] rounded-2xl bg-white p-6 sm:p-8">{children}</div>
+        <div className="w-full max-w-[480px] rounded-2xl bg-white p-6 sm:p-8">{children}</div>
       </main>
     </div>
   )

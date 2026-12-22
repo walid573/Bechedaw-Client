@@ -28,38 +28,40 @@ export function destinationForNotification(notification: Notification): {
 
   switch (type) {
     case "listing_approved":
-    case "listing_rejected":
       return id ? { href: `/listing/${id}`, label: "View listing" } : null
+    case "listing_rejected":
+      // Rejected listings are not publicly visible; the public listing page
+      // 404s. Send sellers to their listings dashboard instead.
+      return { href: "/dashboard/seller/listings", label: "My listings" }
     case "new_order":
     case "payment_received":
     case "order_delivered":
     case "order_cancelled":
-      return id
-        ? { href: `/dashboard/seller/orders/${id}`, label: "View order" }
-        : null
+    case "order_refunded":
+      // Seller-side order events. No seller order-detail route exists, so
+      // link to the seller orders list.
+      return { href: "/dashboard/seller/orders", label: "Seller orders" }
     case "payment_success":
     case "order_confirmed":
     case "order_shipped":
     case "order_expired":
-      return id
-        ? { href: `/dashboard/buyer/orders/${id}`, label: "View order" }
-        : null
     case "refund_completed":
       return id
         ? { href: `/dashboard/buyer/orders/${id}`, label: "View order" }
         : null
-    case "order_refunded":
-      return id
-        ? { href: `/dashboard/seller/orders/${id}`, label: "View order" }
-        : null
     case "seller_application_approved":
     case "seller_application_rejected":
+      // /dashboard/seller is reachable both by pending/rejected applicants
+      // (dedicated application status route) and by approved sellers (their
+      // dashboard home). Buyer settings is buyer-only and 403s after approval.
       return {
-        href: "/dashboard/buyer/settings",
-        label: "Account settings",
+        href: "/dashboard/seller",
+        label: "Seller dashboard",
       }
     case "review_moderated":
-      return id ? { href: `/listing/${id}`, label: "View listing" } : null
+      // relatedId is a review id, not a listing id, and no single review page
+      // is accessible to both recipients (seller + reviewer). Stay non-clickable.
+      return null
     default:
       return null
   }

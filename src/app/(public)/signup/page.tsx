@@ -3,13 +3,22 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Eye, EyeOff, User, Mail, Lock, Upload, Check } from "lucide-react"
+import { Eye, EyeOff, User, Upload, Check } from "lucide-react"
 import { useAuth, type SignupIntent } from "@/components/auth-provider"
+import {
+  AuthPageShell,
+  GoogleIcon,
+  authFieldErrorClass,
+  authInputClass,
+  authLabelClass,
+  authPrimaryButtonClass,
+} from "@/components/auth-page-shell"
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_RULES,
   isValidEmail,
+  oauthCallbackErrorMessage,
   resolvePostSignupDestination,
   validatePassword,
 } from "@/lib/auth"
@@ -32,7 +41,7 @@ interface SignupFieldErrors {
 function SignUpContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { signup, refreshProfile } = useAuth()
+  const { signup, signInWithGoogle, refreshProfile } = useAuth()
   const [role, setRole] = React.useState<SignupIntent>("buy")
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
@@ -44,6 +53,7 @@ function SignUpContent() {
   const [showPassword, setShowPassword] = React.useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
+  const [googleSubmitting, setGoogleSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = React.useState<SignupFieldErrors>({})
   const [postSignupNotice, setPostSignupNotice] = React.useState<{
@@ -59,6 +69,12 @@ function SignUpContent() {
     },
     [],
   )
+
+  const oauthErrorCode = searchParams.get("error")
+  React.useEffect(() => {
+    const message = oauthCallbackErrorMessage(oauthErrorCode)
+    if (message) setError(message)
+  }, [oauthErrorCode])
 
   const passwordRequirements = {
     length:
@@ -89,6 +105,7 @@ function SignUpContent() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
+    if (submitting || googleSubmitting) return
     setError(null)
     if (!validate()) return
 
@@ -136,6 +153,47 @@ function SignUpContent() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    if (submitting || googleSubmitting) return
+    setError(null)
+    setGoogleSubmitting(true)
+
+    const rawNext = searchParams.get("next")
+    const safeNext =
+      rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+        ? rawNext
+        : null
+    // Existing users return through /signin so the role-aware effect sends
+    // them to the right dashboard. New Google users follow the selected
+    // Buy/Sell onboarding intent, just like email signup.
+    const callbackPath = safeNext
+      ? `/signin?next=${encodeURIComponent(safeNext)}`
+      : "/dashboard"
+    const newUserDestination = resolvePostSignupDestination(safeNext, role)
+    const errorCallbackPath = safeNext
+      ? `/signup?next=${encodeURIComponent(safeNext)}`
+      : "/signup"
+
+    const result = await signInWithGoogle({
+      callbackURL: new URL(callbackPath, window.location.origin).toString(),
+      newUserCallbackURL: new URL(
+        newUserDestination,
+        window.location.origin,
+      ).toString(),
+      errorCallbackURL: new URL(
+        errorCallbackPath,
+        window.location.origin,
+      ).toString(),
+    })
+
+    if (!result.ok) {
+      setError(result.error)
+      setGoogleSubmitting(false)
+    }
+    // On success the browser is redirected to Google; keep controls disabled
+    // until navigation completes.
+  }
+
   function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -169,51 +227,64 @@ function SignUpContent() {
 
   if (postSignupNotice) {
     return (
-      <div className="min-h-screen w-full bg-white flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[460px]">
-          <div className="mb-8">
-            <h1 className="text-[32px] font-bold text-[#2b2124] tracking-tight">
-              Account created
-            </h1>
-            <p className="mt-1 text-sm text-[#73686a]">
-              Your Bechedaw account is ready to use.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#EFE2DC] bg-[#fdf8f7] p-6">
-            <span className="flex size-10 items-center justify-center rounded-full bg-[#5b2230]/10 text-[#5b2230]">
-              <Check className="size-5" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 text-lg font-bold text-[#2b2124]">Profile photo not saved</h2>
-            <p role="alert" className="mt-2 text-sm leading-6 text-[#5b2230]">
-              {postSignupNotice.message}
-            </p>
-            <button
-              type="button"
-              onClick={() => router.replace(postSignupNotice.destination)}
-              className="mt-5 w-full h-12 rounded-xl bg-[#5b2230] text-white font-semibold text-sm hover:bg-[#4a1c27] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b2230] focus-visible:ring-offset-2"
-            >
-              {continueLabel}
-            </button>
-          </div>
+      <AuthPageShell>
+        <div className="mb-6 text-center">
+          <h1 className="text-2xl font-bold text-charcoal">Account created</h1>
+          <p className="mt-1.5 text-sm leading-6 text-charcoal/60">
+            Your Bechedaw account is ready to use.
+          </p>
         </div>
-      </div>
+
+        <div className="rounded-2xl bg-warm-ivory/70 p-5">
+          <span className="flex size-10 items-center justify-center rounded-full bg-burgundy/10 text-burgundy">
+            <Check className="size-5" aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-lg font-bold text-charcoal">Profile photo not saved</h2>
+          <p role="alert" className="mt-2 text-sm leading-6 text-burgundy">
+            {postSignupNotice.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => router.replace(postSignupNotice.destination)}
+            className={cn(authPrimaryButtonClass, "mt-5")}
+          >
+            {continueLabel}
+          </button>
+        </div>
+      </AuthPageShell>
     )
   }
 
   return (
-    <div className="min-h-screen w-full bg-white flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-[460px]">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-[32px] font-bold text-[#2b2124] tracking-tight">Create your account</h1>
-          <p className="mt-1 text-sm text-[#73686a]">Join Bechedaw and start exploring.</p>
-        </div>
+    <AuthPageShell>
+      <div className="mb-7 text-center">
+        <h1 className="text-2xl font-bold text-charcoal">Create your account</h1>
+        <p className="mt-1.5 text-sm leading-6 text-charcoal/60">
+          Join Bechedaw and start exploring.
+        </p>
+      </div>
 
-        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+      <button
+        type="button"
+        onClick={() => void handleGoogleSignIn()}
+        disabled={submitting || googleSubmitting}
+        aria-busy={googleSubmitting}
+        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+      >
+        <GoogleIcon />
+        {googleSubmitting ? "Redirecting to Google..." : "Continue with Google"}
+      </button>
+
+      <div className="mb-5 flex items-center gap-4 text-sm text-charcoal/50">
+        <span className="h-px flex-1 bg-charcoal/10" aria-hidden="true" />
+        or
+        <span className="h-px flex-1 bg-charcoal/10" aria-hidden="true" />
+      </div>
+
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
           {/* I want to */}
           <div>
-            <label className="block text-xs font-semibold text-[#2b2124] mb-2">
+            <label className={cn(authLabelClass, "mb-2")}>
               I want to
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -222,18 +293,18 @@ function SignUpContent() {
                 onClick={() => setRole("buy")}
                 aria-pressed={role === "buy"}
                 className={cn(
-                  "flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150",
+                  "flex items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150",
                   role === "buy"
-                    ? "border-[#5b2230] bg-[#fdf8f7] ring-1 ring-[#5b2230]"
-                    : "border-gray-200 bg-white hover:border-gray-300"
+                    ? "border-burgundy bg-burgundy/5 ring-1 ring-burgundy"
+                    : "border-charcoal/15 bg-white hover:border-charcoal/30"
                 )}
               >
-                <div className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-[#5b2230]">
-                  {role === "buy" && <div className="size-2 rounded-full bg-[#5b2230]" />}
+                <div className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-burgundy">
+                  {role === "buy" && <div className="size-2 rounded-full bg-burgundy" />}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-[#2b2124]">Buy</p>
-                  <p className="text-[11px] text-[#73686a] mt-0.5">Active immediately</p>
+                  <p className="text-sm font-bold text-charcoal">Buy</p>
+                  <p className="mt-0.5 text-[11px] text-charcoal/60">Active immediately</p>
                 </div>
               </button>
 
@@ -242,23 +313,23 @@ function SignUpContent() {
                 onClick={() => setRole("sell")}
                 aria-pressed={role === "sell"}
                 className={cn(
-                  "flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150",
+                  "flex items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150",
                   role === "sell"
-                    ? "border-[#5b2230] bg-[#fdf8f7] ring-1 ring-[#5b2230]"
-                    : "border-gray-200 bg-white hover:border-gray-300"
+                    ? "border-burgundy bg-burgundy/5 ring-1 ring-burgundy"
+                    : "border-charcoal/15 bg-white hover:border-charcoal/30"
                 )}
               >
-                <div className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-gray-300">
-                  {role === "sell" && <div className="size-2 rounded-full bg-[#5b2230]" />}
+                <div className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-charcoal/25">
+                  {role === "sell" && <div className="size-2 rounded-full bg-burgundy" />}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-[#2b2124]">Sell</p>
-                  <p className="text-[11px] text-[#73686a] mt-0.5">Requires admin approval</p>
+                  <p className="text-sm font-bold text-charcoal">Sell</p>
+                  <p className="mt-0.5 text-[11px] text-charcoal/60">Requires admin approval</p>
                 </div>
               </button>
             </div>
             {role === "sell" && (
-              <p className="mt-2 text-[11px] leading-4 text-[#73686a]">
+              <p className="mt-2 text-[11px] leading-4 text-charcoal/55">
                 We&apos;ll create your account first, then open the real seller application form for
                 admin review.
               </p>
@@ -267,25 +338,25 @@ function SignUpContent() {
 
           {/* Profile Image */}
           <div>
-            <label htmlFor="profile-image-input" className="block text-xs font-semibold text-[#2b2124] mb-2">
-              Profile Image <span className="font-normal text-[#73686a]">(optional)</span>
+            <label htmlFor="profile-image-input" className={cn(authLabelClass, "mb-2")}>
+              Profile Image <span className="font-normal text-charcoal/55">(optional)</span>
             </label>
-            <div className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-white">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-charcoal/15 bg-white p-3">
               <div className="flex items-center gap-3">
-                <div className="size-11 rounded-full overflow-hidden bg-gray-100 shrink-0 border border-gray-200">
+                <div className="size-11 shrink-0 overflow-hidden rounded-full border border-charcoal/15 bg-warm-ivory">
                   {imagePreview ? (
                     <img src={imagePreview} alt="Profile preview" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-gray-400">
+                    <div className="flex h-full w-full items-center justify-center text-charcoal/40">
                       <User className="size-5" aria-hidden="true" />
                     </div>
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-[#2b2124]">
+                  <p className="text-sm font-medium text-charcoal">
                     {image ? image.name : "No photo selected"}
                   </p>
-                  <p className="text-[11px] text-[#73686a]">JPG, PNG or WebP · max 2 MB</p>
+                  <p className="text-[11px] text-charcoal/60">JPG, PNG or WebP · max 2 MB</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -293,7 +364,7 @@ function SignUpContent() {
                   <button
                     type="button"
                     onClick={removeSelectedImage}
-                    className="px-2 py-1.5 text-xs font-medium text-[#73686a] hover:text-[#2b2124]"
+                    className="rounded px-2 py-1.5 text-xs font-medium text-charcoal/60 transition-colors duration-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
                   >
                     Remove
                   </button>
@@ -301,9 +372,9 @@ function SignUpContent() {
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-[#2b2124] hover:bg-gray-50 transition-colors shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-charcoal/15 bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors duration-100 hover:border-burgundy/40 hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
                 >
-                  <Upload className="size-3.5 text-[#73686a]" />
+                  <Upload className="size-3.5" aria-hidden="true" />
                   Upload
                 </button>
               </div>
@@ -317,67 +388,58 @@ function SignUpContent() {
               />
             </div>
             {fieldErrors.image && (
-              <p role="alert" className="mt-1 text-xs text-red-600">{fieldErrors.image}</p>
+              <p role="alert" className={authFieldErrorClass}>{fieldErrors.image}</p>
             )}
           </div>
 
           {/* Full Name */}
           <div>
-            <label htmlFor="signup-name" className="block text-xs font-semibold text-[#2b2124] mb-1.5">
+            <label htmlFor="signup-name" className={authLabelClass}>
               Full Name
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                <User className="size-4" />
-              </div>
-              <input
-                id="signup-name"
-                type="text"
-                placeholder="Tasnim Rahman"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value)
-                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }))
-                }}
-                className="w-full h-11 rounded-xl border border-gray-200 bg-white pl-10 pr-4 text-sm text-[#2b2124] placeholder:text-gray-400 outline-none focus:border-[#5b2230] focus:ring-1 focus:ring-[#5b2230]"
-              />
-            </div>
-            {fieldErrors.name && <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>}
+            <input
+              id="signup-name"
+              type="text"
+              autoComplete="name"
+              placeholder="Tasnim Rahman"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }))
+              }}
+              aria-invalid={Boolean(fieldErrors.name)}
+              className={authInputClass}
+            />
+            {fieldErrors.name && <p className={authFieldErrorClass}>{fieldErrors.name}</p>}
           </div>
 
           {/* Email Address */}
           <div>
-            <label htmlFor="signup-email" className="block text-xs font-semibold text-[#2b2124] mb-1.5">
+            <label htmlFor="signup-email" className={authLabelClass}>
               Email Address
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                <Mail className="size-4" />
-              </div>
-              <input
-                id="signup-email"
-                type="email"
-                placeholder="tasnim.rahman@gmail.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }))
-                }}
-                className="w-full h-11 rounded-xl border border-gray-200 bg-white pl-10 pr-4 text-sm text-[#2b2124] placeholder:text-gray-400 outline-none focus:border-[#5b2230] focus:ring-1 focus:ring-[#5b2230]"
-              />
-            </div>
-            {fieldErrors.email && <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>}
+            <input
+              id="signup-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }))
+              }}
+              aria-invalid={Boolean(fieldErrors.email)}
+              className={authInputClass}
+            />
+            {fieldErrors.email && <p className={authFieldErrorClass}>{fieldErrors.email}</p>}
           </div>
 
           {/* Password */}
           <div>
-            <label htmlFor="signup-password" className="block text-xs font-semibold text-[#2b2124] mb-1.5">
+            <label htmlFor="signup-password" className={authLabelClass}>
               Password
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                <Lock className="size-4" />
-              </div>
               <input
                 id="signup-password"
                 type={showPassword ? "text" : "password"}
@@ -389,26 +451,32 @@ function SignUpContent() {
                   setPassword(e.target.value)
                   if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }))
                 }}
-                className="w-full h-11 rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-sm text-[#2b2124] placeholder:text-gray-400 outline-none focus:border-[#5b2230] focus:ring-1 focus:ring-[#5b2230]"
+                aria-invalid={Boolean(fieldErrors.password)}
+                className={cn(authInputClass, "pr-12")}
               />
               <button
                 type="button"
-                onClick={() => setShowPassword((p) => !p)}
+                onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-pressed={showPassword}
+                className="absolute right-1 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-charcoal/50 transition-colors duration-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
               >
-                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
               </button>
             </div>
-            {fieldErrors.password && <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>}
+            {fieldErrors.password && <p className={authFieldErrorClass}>{fieldErrors.password}</p>}
 
             {/* Password requirements indicators (mirrors server policy) */}
-            <div className="mt-2.5 flex items-center gap-4 text-xs text-[#73686a]">
+            <div className="mt-2.5 flex items-center gap-4 text-xs text-charcoal/60">
               {PASSWORD_RULES.map((rule) => {
                 const met = passwordRequirements[rule.key]
                 return (
                   <div key={rule.key} className="flex items-center gap-1.5">
-                    <span className={cn("size-3 rounded-full border flex items-center justify-center text-[8px]", met ? "border-[#5b2230] bg-[#5b2230] text-white" : "border-gray-300")}>
+                    <span className={cn("flex size-3 items-center justify-center rounded-full border text-[8px]", met ? "border-burgundy bg-burgundy text-white" : "border-charcoal/25")}>
                       {met && <Check className="size-2" aria-hidden="true" />}
                     </span>
                     <span>{rule.label}</span>
@@ -420,13 +488,10 @@ function SignUpContent() {
 
           {/* Confirm Password */}
           <div>
-            <label htmlFor="signup-confirm-password" className="block text-xs font-semibold text-[#2b2124] mb-1.5">
+            <label htmlFor="signup-confirm-password" className={authLabelClass}>
               Confirm Password
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                <Lock className="size-4" />
-              </div>
               <input
                 id="signup-confirm-password"
                 type={showConfirmPassword ? "text" : "password"}
@@ -438,22 +503,28 @@ function SignUpContent() {
                   setConfirmPassword(e.target.value)
                   if (fieldErrors.confirmPassword) setFieldErrors((p) => ({ ...p, confirmPassword: undefined }))
                 }}
-                className="w-full h-11 rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-sm text-[#2b2124] placeholder:text-gray-400 outline-none focus:border-[#5b2230] focus:ring-1 focus:ring-[#5b2230]"
+                aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                className={cn(authInputClass, "pr-12")}
               />
               <button
                 type="button"
-                onClick={() => setShowConfirmPassword((p) => !p)}
+                onClick={() => setShowConfirmPassword((visible) => !visible)}
                 aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-pressed={showConfirmPassword}
+                className="absolute right-1 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-charcoal/50 transition-colors duration-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
               >
-                {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                {showConfirmPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
               </button>
             </div>
-            {fieldErrors.confirmPassword && <p className="mt-1 text-xs text-red-600">{fieldErrors.confirmPassword}</p>}
+            {fieldErrors.confirmPassword && <p className={authFieldErrorClass}>{fieldErrors.confirmPassword}</p>}
           </div>
 
           {/* Terms */}
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-start gap-2.5 pt-1">
             <input
               type="checkbox"
               id="terms"
@@ -462,42 +533,56 @@ function SignUpContent() {
                 setTerms(e.target.checked)
                 if (fieldErrors.terms) setFieldErrors((p) => ({ ...p, terms: undefined }))
               }}
-              className="size-4 rounded border-gray-300 text-[#5b2230] focus:ring-[#5b2230]"
+              aria-invalid={Boolean(fieldErrors.terms)}
+              className="mt-0.5 size-4 accent-burgundy"
             />
-            <label htmlFor="terms" className="text-xs text-[#73686a] select-none">
-              I agree to the <span className="underline cursor-pointer">Terms and Conditions</span> and <span className="underline cursor-pointer">Privacy Policy</span>.
+            <label htmlFor="terms" className="text-[13px] leading-5 text-charcoal/65 select-none">
+              I agree to the{" "}
+              <Link href="/terms" className="font-medium text-burgundy underline-offset-2 hover:underline">
+                Terms and Conditions
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="font-medium text-burgundy underline-offset-2 hover:underline">
+                Privacy Policy
+              </Link>
+              .
             </label>
           </div>
-          {fieldErrors.terms && <p className="text-xs text-red-600">{fieldErrors.terms}</p>}
+          {fieldErrors.terms && <p className={authFieldErrorClass}>{fieldErrors.terms}</p>}
 
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full h-12 rounded-xl bg-[#5b2230] text-white font-semibold text-sm hover:bg-[#4a1c27] transition-colors shadow-sm disabled:opacity-50"
+            disabled={submitting || googleSubmitting}
+            className={cn(
+              authPrimaryButtonClass,
+              "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+            )}
           >
             {submitting ? "Creating Account..." : "Create Account"}
           </button>
         </form>
 
         {/* Footer */}
-        <p className="mt-8 text-center text-xs text-[#73686a]">
+        <p className="mt-6 text-center text-sm text-charcoal/60">
           Already have an account?{" "}
-          <Link href={signinHref} className="font-semibold text-[#5b2230] hover:underline">
+          <Link
+            href={signinHref}
+            className="rounded font-semibold text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+          >
             Sign In
           </Link>
         </p>
 
         {error && (
-          <div
+          <p
             role="alert"
-            className="mt-4 rounded-xl bg-red-50 border border-red-100 p-3 text-xs text-red-700 text-center"
+            className="mt-4 rounded-xl bg-burgundy/5 px-4 py-3 text-center text-[13px] font-medium leading-5 text-burgundy"
           >
             {error}
-          </div>
+          </p>
         )}
-      </div>
-    </div>
+    </AuthPageShell>
   )
 }
 
@@ -505,8 +590,8 @@ export default function SignUpPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-white text-sm text-[#73686a]">
-          Loading sign up.
+        <div className="flex min-h-dvh items-center justify-center bg-warm-ivory text-sm text-charcoal/55">
+          Loading sign up…
         </div>
       }
     >

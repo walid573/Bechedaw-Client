@@ -15,8 +15,12 @@ interface CategorySectionProps {
 }
 
 export async function CategorySection({ categoriesPromise }: CategorySectionProps) {
-  const [result, counts] = await Promise.all([categoriesPromise, getCategoryCounts()])
+  const result = await categoriesPromise
   const { categories, error } = result
+  const counts =
+    error || categories.length === 0
+      ? null
+      : await getCategoryCounts(categories.map((category) => category.slug))
 
   return (
     <section

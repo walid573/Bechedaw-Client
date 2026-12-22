@@ -107,3 +107,41 @@ export function demoAccountFor(email: string) {
   const normalized = email.trim().toLowerCase()
   return DEMO_ACCOUNTS.find((account) => account.email === normalized)
 }
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Google sign-in was cancelled.",
+  oauth_provider_not_found:
+    "Google sign-in isn't configured on the server yet. Please use email and password.",
+  provider_not_found:
+    "Google sign-in isn't configured on the server yet. Please use email and password.",
+  account_not_linked:
+    "An account with this email already exists. Sign in with your email and password, or use a different Google account.",
+  unable_to_link_account:
+    "An account with this email already exists. Sign in with your email and password, or use a different Google account.",
+  account_already_linked_to_different_user:
+    "This Google account is already linked to another Bechedaw account.",
+  email_not_found:
+    "Your Google account didn't share an email address. Choose a Google account with an accessible email.",
+  email_not_verified:
+    "Your Google account email isn't verified. Verify it with Google and try again.",
+  state_not_found: "Google sign-in expired. Please try again.",
+  no_code: "Google sign-in couldn't be completed. Please try again.",
+  invalid_code: "Google sign-in couldn't be completed. Please try again.",
+  unable_to_get_user_info:
+    "We couldn't read your Google profile. Please try again.",
+}
+
+/**
+ * Maps a BetterAuth OAuth callback error code (`?error=...`) to a safe,
+ * user-facing message. Never displays the raw provider description.
+ */
+export function oauthCallbackErrorMessage(
+  rawError: string | null | undefined,
+): string | null {
+  if (!rawError || !rawError.trim()) return null
+  const code = rawError.trim().toLowerCase()
+  return (
+    OAUTH_ERROR_MESSAGES[code] ??
+    "Google sign-in couldn't be completed. Please try again."
+  )
+}

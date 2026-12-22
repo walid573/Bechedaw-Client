@@ -109,13 +109,30 @@ export async function createOrder(
   shippingAddress: ShippingAddressInput,
 ): Promise<ClientApiResult<OrderDetail>> {
   try {
+    // The backend's strict schema accepts optional fields as strings (or
+    // omitted) and transforms blank values to null. Sending JSON `null` for an
+    // empty optional field fails validation, so omit those fields instead.
+    const normalizedShippingAddress: Record<string, string> = {
+      recipientName: shippingAddress.recipientName,
+      phone: shippingAddress.phone,
+      streetAddress: shippingAddress.streetAddress,
+      city: shippingAddress.city,
+      district: shippingAddress.district,
+    }
+    const postalCode = shippingAddress.postalCode?.trim()
+    if (postalCode) normalizedShippingAddress.postalCode = postalCode
+    const deliveryInstructions = shippingAddress.deliveryInstructions?.trim()
+    if (deliveryInstructions) {
+      normalizedShippingAddress.deliveryInstructions = deliveryInstructions
+    }
+
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: {
         accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ listingId, shippingAddress }),
+      body: JSON.stringify({ listingId, shippingAddress: normalizedShippingAddress }),
       cache: "no-store",
     })
     return parseApiResult<OrderDetail>(res)

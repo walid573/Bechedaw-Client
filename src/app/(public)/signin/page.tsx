@@ -13,7 +13,12 @@ import {
   authLabelClass,
   authPrimaryButtonClass,
 } from "@/components/auth-page-shell"
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, isValidEmail } from "@/lib/auth"
+import {
+  DEMO_ACCOUNTS,
+  DEMO_PASSWORD,
+  isValidEmail,
+  oauthCallbackErrorMessage,
+} from "@/lib/auth"
 import { DASHBOARD_HOME } from "@/lib/navigation"
 import type { UserRole } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -58,16 +63,23 @@ function SignInContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const rawNext = searchParams.get("next")
-  const { user, hydrated, login } = useAuth()
+  const { user, hydrated, login, signInWithGoogle } = useAuth()
   const role = user?.role
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
   const [rememberMe, setRememberMe] = React.useState(true)
   const [submitting, setSubmitting] = React.useState(false)
+  const [googleSubmitting, setGoogleSubmitting] = React.useState(false)
   const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  const oauthErrorCode = searchParams.get("error")
+
+  React.useEffect(() => {
+    const message = oauthCallbackErrorMessage(oauthErrorCode)
+    if (message) setFormError(message)
+  }, [oauthErrorCode])
 
   // Single navigation point: wait until the fresh session and marketplace
   // profile role are ready, then resolve the role-safe destination.
@@ -90,7 +102,7 @@ function SignInContent() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || googleSubmitting) return
     setNotice(null)
     setFormError(null)
     const nextErrors = {
@@ -109,6 +121,33 @@ function SignInContent() {
     }
     // The hydration/role effect above owns the redirect after the fresh
     // marketplace profile is loaded. Keep the form disabled until it runs.
+  }
+
+  async function handleGoogleSignIn() {
+    if (submitting || googleSubmitting) return
+    setNotice(null)
+    setFormError(null)
+    setGoogleSubmitting(true)
+
+    const safeNext = rawNext && getSafeNextPath(rawNext) ? rawNext : null
+    const callbackPath = safeNext
+      ? `/signin?next=${encodeURIComponent(safeNext)}`
+      : "/dashboard"
+    const errorCallbackPath = safeNext
+      ? `/signin?next=${encodeURIComponent(safeNext)}`
+      : "/signin"
+
+    const result = await signInWithGoogle({
+      callbackURL: new URL(callbackPath, window.location.origin).toString(),
+      errorCallbackURL: new URL(errorCallbackPath, window.location.origin).toString(),
+    })
+
+    if (!result.ok) {
+      setFormError(result.error)
+      setGoogleSubmitting(false)
+    }
+    // On success the browser is redirected to Google; keep controls disabled
+    // until navigation completes.
   }
 
   function fillDemo(demoEmail: string) {
@@ -130,14 +169,13 @@ function SignInContent() {
 
       <button
         type="button"
-        onClick={() => {
-          setNotice("Google sign-in isn't connected in this demo yet. Use email and password below.")
-          setFormError(null)
-        }}
-        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+        onClick={() => void handleGoogleSignIn()}
+        disabled={submitting || googleSubmitting}
+        aria-busy={googleSubmitting}
+        className="mb-5 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-charcoal/15 bg-white text-sm font-semibold text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
       >
         <GoogleIcon />
-        Continue with Google
+        {googleSubmitting ? "Redirecting to Google..." : "Continue with Google"}
       </button>
 
       <div className="mb-5 flex items-center gap-4 text-sm text-charcoal/50">
@@ -259,7 +297,7 @@ function SignInContent() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || googleSubmitting}
           className={cn(
             authPrimaryButtonClass,
             "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"

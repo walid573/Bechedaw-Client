@@ -14,10 +14,17 @@ import {
 export type AuthResult = { ok: true } | { ok: false; error: string }
 export type { SignupIntent }
 
+export interface GoogleSignInOptions {
+  callbackURL: string
+  newUserCallbackURL?: string
+  errorCallbackURL?: string
+}
+
 interface AuthContextValue {
   user: AppUser | null
   hydrated: boolean
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
+  signInWithGoogle: (options: GoogleSignInOptions) => Promise<AuthResult>
   /**
    * `intent` is an onboarding destination hint ("buy" | "sell"). It is never
    * sent to BetterAuth as a role: the server always creates `role: "user"` and
@@ -53,6 +60,11 @@ function authErrorMessage(error: { code?: string; message?: string } | null): st
       )
     case "INVALID_EMAIL":
       return "Enter a valid email address."
+    case "PROVIDER_NOT_FOUND":
+      return "Google sign-in isn't configured on the server yet. Please use email and password."
+    case "OAUTH_LINK_ERROR":
+    case "ACCOUNT_NOT_LINKED":
+      return "An account with this email already exists. Sign in with your email and password, or use a different Google account."
     default:
       return error?.message?.trim() || "Something went wrong. Please try again."
   }
@@ -159,6 +171,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  async function signInWithGoogle(
+    options: GoogleSignInOptions,
+  ): Promise<AuthResult> {
+    // Clear the previous account's profile before starting OAuth. On success
+    // BetterAuth's client redirects the browser to Google and later back to
+    // `callbackURL`; the next session check hydrates the new profile.
+    clearProfileState()
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: options.callbackURL,
+        ...(options.newUserCallbackURL
+          ? { newUserCallbackURL: options.newUserCallbackURL }
+          : {}),
+        ...(options.errorCallbackURL
+          ? { errorCallbackURL: options.errorCallbackURL }
+          : {}),
+      })
+      if (error) return { ok: false, error: authErrorMessage(error) }
+      return { ok: true }
+    } catch {
+      return { ok: false, error: NETWORK_ERROR }
+    }
+  }
+
   async function signup(
     name: string,
     email: string,
@@ -210,6 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         hydrated: !isPending && isProfileReady,
         login,
+        signInWithGoogle,
         signup,
         logout,
         refreshProfile,

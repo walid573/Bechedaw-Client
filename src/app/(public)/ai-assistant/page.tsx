@@ -18,6 +18,7 @@ export default function AIAssistantPage() {
   const [loading, setLoading] = React.useState(false);
   const [showChat, setShowChat] = React.useState(true);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  const sendingRef = React.useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -27,27 +28,32 @@ export default function AIAssistantPage() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = async (e?: React.FormEvent<HTMLFormElement>) => {
-    e?.preventDefault();
-    if (!input.trim() || loading) return;
+  const handleSend = async (prompt?: string) => {
+    const text = (prompt ?? input).trim();
+    // Guard synchronously so rapid clicks/Enter presses cannot start a second
+    // request before React commits the loading state.
+    if (!text || loading || sendingRef.current) return;
 
-    const userMessage: Message = { role: "user", content: input };
-    setMessages((prev) => [...prev, userMessage]);
-    setInput("");
+    sendingRef.current = true;
     setLoading(true);
+    const userMessage: Message = { role: "user", content: text };
+    setMessages((prev) => [...prev, userMessage]);
 
     try {
       const response = await fetch("/api/ai/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: input,
+          message: text,
           conversation: messages.map((m) => ({ role: m.role, text: m.content })),
         }),
       });
 
       const data = await response.json();
       if (data.success) {
+        // Clear the draft only after a successful response. Keep any newer
+        // text the user typed while waiting.
+        setInput((current) => (current.trim() === text ? "" : current));
         setMessages((prev) => [
           ...prev,
           {
@@ -69,6 +75,7 @@ export default function AIAssistantPage() {
         },
       ]);
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -124,8 +131,10 @@ export default function AIAssistantPage() {
                   {suggestedPrompts.map((prompt, i) => (
                     <button
                       key={i}
-                      onClick={() => handleSend()}
-                      className="text-left px-4 py-2 rounded-lg border border-burgundy/20 bg-white text-sm text-charcoal/70 hover:bg-burgundy/5 hover:border-burgundy/30 transition-colors"
+                      type="button"
+                      onClick={() => void handleSend(prompt)}
+                      disabled={loading}
+                      className="text-left px-4 py-2 rounded-lg border border-burgundy/20 bg-white text-sm text-charcoal/70 hover:bg-burgundy/5 hover:border-burgundy/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -185,7 +194,13 @@ export default function AIAssistantPage() {
           </div>
 
           {/* Input */}
-          <form onSubmit={handleSend} className="p-4 border-t border-burgundy/10">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSend();
+            }}
+            className="p-4 border-t border-burgundy/10"
+          >
             <div className="flex gap-2">
               <input
                 type="text"
