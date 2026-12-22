@@ -10,7 +10,6 @@ const VIEW_COOKIE_MAX_AGE_SECONDS = 30 * 60
 const API_BASE = (
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
-  process.env.NEXT_PUBLIC_AUTH_URL ??
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 

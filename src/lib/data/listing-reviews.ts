@@ -3,7 +3,6 @@ import type { Listing } from "@/lib/types"
 const API_BASE = (
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
-  process.env.NEXT_PUBLIC_AUTH_URL ??
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 

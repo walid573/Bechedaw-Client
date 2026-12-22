@@ -25,6 +25,7 @@ import {
   formatConditionLabel,
   type Condition,
 } from "@/lib/conditions"
+import { CITIES } from "@/lib/locations"
 
 const MAX_IMAGES = 5
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -40,8 +41,6 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   }
   return btoa(binary)
 }
-
-const CITIES = ["Dhaka", "Chattogram", "Sylhet", "Khulna"] as const
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-burgundy/10 bg-white px-3.5 text-sm text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/40 focus:ring-2 focus:ring-burgundy/10"

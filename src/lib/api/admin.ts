@@ -975,8 +975,8 @@ export async function refundAdminPayment(
 
 export async function fetchPublicCategories(): Promise<Array<{ id: string; name: string; slug: string }>> {
   const apiBase = (
+    process.env.API_URL ??
     process.env.NEXT_PUBLIC_API_URL ??
-    process.env.NEXT_PUBLIC_AUTH_URL ??
     "http://localhost:5000"
   ).replace(/\/+$/, "")
 

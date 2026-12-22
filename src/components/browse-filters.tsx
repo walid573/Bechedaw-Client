@@ -6,19 +6,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
 import { fetchCategories, type CategorySummary } from "@/lib/api/seller"
 import { CONDITION_OPTIONS } from "@/lib/conditions"
+import { CITIES } from "@/lib/locations"
 
 // Condition values mirror the backend enum exactly
 // (new | like_new | good | fair); labels come from the shared utility.
-const locations = [
-  "Dhaka",
-  "Chattogram",
-  "Sylhet",
-  "Rajshahi",
-  "Khulna",
-  "Barishal",
-  "Rangpur",
-  "Mymensingh",
-]
 
 // URL params owned by this component. Everything else (q, sort) is preserved.
 const FILTER_KEYS = ["category", "minPrice", "maxPrice", "condition", "location"]
@@ -212,7 +203,7 @@ export function BrowseFilters() {
             className={fieldClass + " h-9 appearance-none pr-8"}
           >
             <option value="">All Locations</option>
-            {locations.map((l) => (
+            {CITIES.map((l) => (
               <option key={l} value={l}>
                 {l}
               </option>

@@ -32,9 +32,14 @@ Demo accounts are seeded by the backend's `bun run seed:marketplace`
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_AUTH_URL` | This app's base URL (BetterAuth client + trusted origin) |
-| `NEXT_PUBLIC_API_URL` | Express backend base URL (`/api/v1/*` proxies target it) |
-| `IMGBB_API_KEY` | Public image-upload key used by the listing image uploader |
+| `NEXT_PUBLIC_AUTH_URL` | Public frontend origin (no trailing slash). Better Auth requests go to same-origin `/api/auth/*` on this app and are proxied to the backend. |
+| `NEXT_PUBLIC_API_URL` | Express backend origin. Next.js server routes proxy `/api/v1/*` and `/api/auth/*` to it. |
+| `IMGBB_API_KEY` | Public image-upload key used by the listing image uploader. |
+
+Keep the two URLs distinct: `NEXT_PUBLIC_AUTH_URL` is the frontend origin and
+`NEXT_PUBLIC_API_URL` is the backend origin. The browser never calls the backend
+auth hostname directly; cookies and Google OAuth state stay on the frontend
+origin.
 
 All three are public by design: no private secrets are needed client-side —
 every privileged call is proxied through Next.js server routes

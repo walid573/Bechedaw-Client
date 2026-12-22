@@ -6,8 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, MapPin, Navigation, Recycle, Search, Tag } from "lucide-react"
 import { buildHeroBrowseUrl } from "@/lib/browse-search"
-
-const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"]
+import { CITIES } from "@/lib/locations"
 
 const highlights = [
   { icon: Tag, text: "Affordable pre-loved finds" },
@@ -74,7 +73,7 @@ export function HeroSection() {
                 className="w-full appearance-none bg-transparent pl-2 pr-5 text-sm text-charcoal outline-none"
               >
                 <option value="">All Locations</option>
-                {locations.map((city) => (
+                {CITIES.map((city) => (
                   <option key={city}>{city}</option>
                 ))}
               </select>

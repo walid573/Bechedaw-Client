@@ -3,8 +3,9 @@ import { NextResponse } from "next/server"
 import type { SellerProfileUpdate } from "@/lib/api/seller"
 import { patchSellerProfile } from "@/lib/data/seller-profile"
 
-const AUTH_URL = (
-  process.env.NEXT_PUBLIC_AUTH_URL ??
+const API_BASE = (
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
   "http://localhost:5000"
 ).replace(/\/+$/, "")
 
@@ -60,7 +61,7 @@ async function syncAuthUser(
   if (!session) return
 
   try {
-    await fetch(`${AUTH_URL}/api/auth/update-user`, {
+    await fetch(`${API_BASE}/api/auth/update-user`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
