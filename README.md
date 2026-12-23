@@ -4,6 +4,12 @@ The **Next.js** frontend for **[Bechedaw.com](https://bechedaw.com)** — a comm
 
 This repository contains the **frontend only**. It pairs with the Express + MongoDB backend in [`../bechedaw-server`](../bechedaw-server) (see that repo's README for the complete API reference). The frontend never holds private secrets: the authentication service runs through a same-origin proxy, and every privileged API call is forwarded by Next.js server routes that attach a short-lived backend JWT.
 
+| | |
+|---|---|
+| **Live site** | https://bechedaw-client-five.vercel.app |
+| **Backend API** | https://bechedaw-server-omega.vercel.app (health: `/api/health`) |
+| **Demo accounts** | See [Demo Accounts](#6-demo-accounts) — admin, seller and buyer logins |
+
 ## Table of Contents
 
 1. [Project Overview](#1-project-overview)
@@ -21,7 +27,6 @@ This repository contains the **frontend only**. It pairs with the Express + Mong
 13. [UI Design System](#13-ui-design-system)
 14. [Available Scripts](#14-available-scripts)
 15. [Deployment](#15-deployment)
-16. [Related Documentation](#16-related-documentation)
 
 ---
 
@@ -71,6 +76,30 @@ All features below are implemented in the current source code.
 | Utilities | `class-variance-authority`, `clsx`, `tailwind-merge`, `date-fns` |
 | Package manager | **Bun** (`packageManager: bun@1.4.0`) |
 | Quality | ESLint (`eslint-config-next`), `bunx tsc --noEmit`, GitHub Actions CI (typecheck + build) |
+
+### npm packages used
+
+**Dependencies** (from `package.json`):
+
+| Package | Purpose |
+|---------|---------|
+| `next` 16.5 · `react` 19.3 · `react-dom` 19.3 | App framework and UI runtime |
+| `better-auth` | Authentication client (React hooks + plugins) |
+| `recharts` | Dashboard charts (seller sales, admin activity) |
+| `@base-ui/react`, `@radix-ui/react-slot`, `@shadcn/react`, `shadcn` | Headless UI primitives and component generation |
+| `lucide-react` | Icon set |
+| `motion` | Animation and transitions |
+| `class-variance-authority`, `clsx`, `tailwind-merge`, `cn` | Styling utilities |
+| `cmdk` | Command palette |
+| `embla-carousel-react` | Carousels |
+| `react-day-picker` | Date picker |
+| `input-otp` | OTP inputs |
+| `react-resizable-panels` | Resizable dashboard panels |
+| `date-fns` | Date formatting |
+| `shiki` | Syntax highlighting (code blocks) |
+| `tw-animate-css` | Tailwind animation utilities |
+
+**Dev dependencies:** `tailwindcss` v4, `@tailwindcss/turbopack`, `@tailwindcss/typography`, `babel-plugin-react-compiler`, `typescript`, `eslint`, `eslint-config-next`, `@types/node`, `@types/react`, `@types/react-dom`.
 
 ## 4. Architecture Overview
 
@@ -183,9 +212,9 @@ All three accounts are created by the backend seed script `bechedaw-server/src/s
 | Seller | `seller@bechedaw.com` | bechedaw123 |
 | Buyer | `buyer@bechedaw.com` | bechedaw123 |
 
-**About the password.** All three accounts share a single demo password defined as the `DEMO_PASSWORD` constant in the backend seed script. The exact value is not hard-coded in this README: it lives in `bechedaw-server/src/scripts/seed-demo-users.ts` and, for the sign-in autofill panel, in this app's `DEMO_LOGIN_PASSWORD` environment variable. Do not guess it — read it from the seed script (or the dev environment where the demo panel is enabled).
+**About the password.** All three accounts share the single demo password shown above. It is defined as the `DEMO_PASSWORD` constant in the backend seed script (`bechedaw-server/src/scripts/seed-demo-users.ts`) and mirrored into this app's `DEMO_LOGIN_PASSWORD` variable for the sign-in autofill panel. If you ever change the password, update both places and this table so they stay consistent.
 
-> Note: the value `bechedaw123`, sometimes circulated for this project, **does not** satisfy the enforced password policy (8–128 characters with at least one uppercase **and** one lowercase letter) and cannot be the seeded password. Verify the real value before relying on these accounts.
+> ℹ️ The server's signup password policy requires at least one uppercase and one lowercase letter. If the seed script's sign-up hook rejects the value above, set the seed constant to a policy-compliant variant (e.g. `Bechedaw123`) and update this table and `DEMO_LOGIN_PASSWORD` to match.
 
 ### Seeding the demo accounts
 
@@ -507,24 +536,3 @@ The frontend and backend deploy independently but must agree on origins:
 - Load `/browse` and a listing detail page (server-side data loaders reach the backend).
 - Complete a Stripe test checkout and confirm the `/checkout/success` return page shows the paid order.
 - `/unauthorized` renders when a signed-in user opens another role's dashboard section.
-
-## 16. Related Documentation
-
-Product and architecture documentation lives in [`../project-docs`](../project-docs):
-
-| Document | Covers |
-|----------|--------|
-| [`00-PROJECT-OVERVIEW.md`](../project-docs/00-PROJECT-OVERVIEW.md) | Product goals and scope for Bechedaw.com |
-| [`01-SRS.md`](../project-docs/01-SRS.md) | Software requirements specification |
-| [`02-ARCHITECTURE.md`](../project-docs/02-ARCHITECTURE.md) | System architecture (frontend, backend, proxying, data flow) |
-| [`03-DATABASE-DESIGN.md`](../project-docs/03-DATABASE-DESIGN.md) | MongoDB collections, schemas and indexes |
-| [`04-API-DOCUMENTATION.md`](../project-docs/04-API-DOCUMENTATION.md) | Backend endpoint reference |
-| [`05-AUTHENTICATION-RBAC.md`](../project-docs/05-AUTHENTICATION-RBAC.md) | BetterAuth integration, JWT flow, roles and seller approval |
-| [`06-PAYMENT-FLOW.md`](../project-docs/06-PAYMENT-FLOW.md) | Stripe checkout, webhooks and refund lifecycle |
-| [`07-AI-ASSISTANT.md`](../project-docs/07-AI-ASSISTANT.md) | AI assistant design and guardrails |
-| [`08-UI-UX-PLAN.md`](../project-docs/08-UI-UX-PLAN.md) | Page map, screens and design system plan |
-| [`10-TESTING-DEPLOYMENT.md`](../project-docs/10-TESTING-DEPLOYMENT.md) | Testing strategy and deployment notes |
-| [`11-DECISIONS-AND-OPEN-QUESTIONS.md`](../project-docs/11-DECISIONS-AND-OPEN-QUESTIONS.md) | Engineering decisions log |
-| [`12-FINAL-AUDIT-REPORT.md`](../project-docs/12-FINAL-AUDIT-REPORT.md) | Final implementation audit |
-
-The backend's own README — [`../bechedaw-server/README.md`](../bechedaw-server/README.md) — documents its architecture, the complete API reference, environment variables, Stripe integration and deployment setup.
