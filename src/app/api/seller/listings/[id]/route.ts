@@ -90,6 +90,43 @@ function buildPayload(
   return { ok: true, payload }
 }
 
+/**
+ * Proxies `DELETE /api/v1/listings/:id`.
+ *
+ * The backend enforces owner-only deletion (authenticate +
+ * requireApprovedSeller + isOwner), refuses listings with any
+ * order/payment/review dependency (409), and hard-deletes otherwise with a
+ * 204. The body-less 204 is passed through as-is; every other status keeps
+ * its JSON envelope so the UI can surface the backend's message.
+ */
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params
+
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Invalid listing ID format",
+        error: { code: "VALIDATION_ERROR" },
+      },
+      { status: 400 },
+    )
+  }
+
+  const { status, body: response } = await backendRequest(
+    `/api/v1/listings/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  )
+
+  if (status === 204) {
+    return new NextResponse(null, { status: 204 })
+  }
+  return NextResponse.json(response, { status })
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

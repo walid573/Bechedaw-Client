@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  ArrowLeft,
   Banknote,
   LayoutGrid,
   LogOut,
@@ -115,6 +116,19 @@ function AdminSidebarContent({
               )}
             </div>
           </div>
+
+          <Link
+            href="/"
+            onClick={onNavigate}
+            aria-label="Back to homepage"
+            className={cn(
+              "mt-4 flex h-10 w-full items-center gap-2 rounded-xl border border-burgundy/10 bg-warm-ivory/60 px-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/30 hover:bg-warm-ivory hover:text-burgundy",
+              focusRing,
+            )}
+          >
+            <ArrowLeft className="size-4 shrink-0 text-burgundy/70" aria-hidden="true" />
+            Back to Homepage
+          </Link>
         </div>
 
         <nav aria-label="Admin dashboard" className="px-3 pb-4">

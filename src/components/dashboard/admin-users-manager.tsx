@@ -119,7 +119,9 @@ export function AdminUsersManager() {
   const [userOrdersMeta, setUserOrdersMeta] = React.useState<AdminUserOrdersResponse["meta"] | null>(null)
   const [userOrdersPage, setUserOrdersPage] = React.useState(1)
   const [userOrdersLoading, setUserOrdersLoading] = React.useState(false)
+  const [userOrdersError, setUserOrdersError] = React.useState<string | null>(null)
   const [showUserOrders, setShowUserOrders] = React.useState(false)
+  const ordersRequestRef = React.useRef(0)
   const [draftRole, setDraftRole] = React.useState<AdminUserRole>("user")
   const [confirmRoleTarget, setConfirmRoleTarget] = React.useState<{
     user: AdminUserItem
@@ -206,9 +208,15 @@ export function AdminUsersManager() {
   }
 
   async function handleOpenDetails(item: AdminUserItem) {
+    ordersRequestRef.current += 1
     setSelectedUser(item)
     setDraftRole(item.role)
     setShowUserOrders(false)
+    setUserOrders([])
+    setUserOrdersMeta(null)
+    setUserOrdersPage(1)
+    setUserOrdersLoading(false)
+    setUserOrdersError(null)
     setDetailLoading(true)
     try {
       const fresh = await fetchAdminUserDetail(item.id)
@@ -222,24 +230,44 @@ export function AdminUsersManager() {
   }
 
   async function loadUserOrders(userId: string, page: number) {
+    const requestId = ++ordersRequestRef.current
     setUserOrdersLoading(true)
+    setUserOrdersError(null)
     try {
       const res = await fetchAdminUserOrders(userId, { page, limit: 8 })
+      if (requestId !== ordersRequestRef.current) return
       setUserOrders(res.items)
       setUserOrdersMeta(res.meta)
       setUserOrdersPage(page)
     } catch (err) {
+      if (requestId !== ordersRequestRef.current) return
+      const message = err instanceof Error ? err.message : "Unable to load user orders."
+      setUserOrdersError(message)
+      setUserOrders([])
+      setUserOrdersMeta(null)
       toast.add({
         title: "Failed to load orders",
-        description: err instanceof Error ? err.message : "Unable to load user orders.",
+        description: message,
         type: "error",
       })
     } finally {
-      setUserOrdersLoading(false)
+      if (requestId === ordersRequestRef.current) {
+        setUserOrdersLoading(false)
+      }
     }
   }
 
   async function handleViewOrders(user: AdminUserItem) {
+    if (showUserOrders) {
+      ordersRequestRef.current += 1
+      setShowUserOrders(false)
+      setUserOrdersLoading(false)
+      return
+    }
+    setUserOrders([])
+    setUserOrdersMeta(null)
+    setUserOrdersError(null)
+    setUserOrdersPage(1)
     setShowUserOrders(true)
     await loadUserOrders(user.id, 1)
   }
@@ -644,7 +672,7 @@ export function AdminUsersManager() {
           aria-modal="true"
           aria-labelledby="user-detail-title"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
+          <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <UserAvatar
@@ -678,6 +706,10 @@ export function AdminUsersManager() {
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
+
+            {/* Scrollable middle: everything between the pinned header and the
+                pinned footer, so long content can never push them out of view. */}
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-none">
 
             {detailLoading ? (
               <div className="my-6 h-24 animate-pulse rounded-xl bg-warm-ivory/80" />
@@ -779,7 +811,7 @@ export function AdminUsersManager() {
                   </p>
                   <p className="mt-0.5 text-sm text-charcoal/65">
                     {selectedUser.role === "seller"
-                      ? "Orders where this user is the seller"
+                      ? "Orders placed by or fulfilled by this user"
                       : "Orders placed by this user"}
                   </p>
                 </div>
@@ -804,13 +836,32 @@ export function AdminUsersManager() {
                         <div key={i} className="animate-pulse rounded-lg border border-[#EFE2DC] bg-warm-ivory/40 p-3 h-16" />
                       ))}
                     </div>
+                  ) : userOrdersError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-col items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50/60 px-4 py-6 text-center"
+                    >
+                      <AlertCircle className="size-5 text-red-600" aria-hidden="true" />
+                      <p className="text-sm font-semibold text-red-700">
+                        Couldn&apos;t load orders
+                      </p>
+                      <p className="text-xs text-red-600">{userOrdersError}</p>
+                      <button
+                        type="button"
+                        onClick={() => void loadUserOrders(selectedUser.id, userOrdersPage)}
+                        className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <RefreshCw className="size-3.5" aria-hidden="true" />
+                        Retry
+                      </button>
+                    </div>
                   ) : userOrders.length === 0 ? (
                     <p className="text-sm text-center text-[#8B8585] py-6">
                       No orders found for this user.
                     </p>
                   ) : (
                     <>
-                      <div className="space-y-2">
+                      <div className="max-h-[40vh] scrollbar-none space-y-2 overflow-y-auto">
                         {userOrders.map((order) => (
                           <div
                             key={order.id}
@@ -845,6 +896,9 @@ export function AdminUsersManager() {
                                   {order.paymentStatus}
                                 </span>
                               )}
+                              <span className="whitespace-nowrap text-[#8B8585]">
+                                {formatDate(order.createdAt)}
+                              </span>
                             </div>
                           </div>
                         ))}
@@ -887,6 +941,8 @@ export function AdminUsersManager() {
                   )}
                 </div>
               )}
+            </div>
+
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

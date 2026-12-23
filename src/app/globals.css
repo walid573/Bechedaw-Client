@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* Hides the scrollbar while keeping the element fully scrollable
+   (mouse wheel, trackpad and touch all still work).
+   `scrollbar-width: none` covers Firefox; `::-webkit-scrollbar`
+   covers Chrome, Edge and Safari. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @theme {
   --color-burgundy: #702D3C;
   --color-peach: #E9A18C;

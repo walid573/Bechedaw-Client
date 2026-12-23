@@ -1,73 +1,126 @@
 "use client"
 
 import * as React from "react"
-import { Eye, EyeOff, RefreshCw } from "lucide-react"
 import { toast } from "@/components/ui/toast"
-import { quickToggleCategory } from "@/lib/api/admin-category-quick-toggle"
 import { cn } from "@/lib/utils"
 
-interface AdminCategoryToggleProps {
+/**
+ * Shared Active/Inactive pill toggle for admin categories (Burgundy/Peach).
+ * `AdminCategoryToggle` is the controlled switch; `AdminCategoryQuickToggle`
+ * wraps it with the row-level API call, duplicate-submit protection and
+ * success/error feedback.
+ */
+
+export interface AdminCategoryToggleProps {
+  checked: boolean
+  onChange: (next: boolean) => void
+  disabled?: boolean
+  /** Accessible name, e.g. `Toggle active state for <category name>`. */
+  label: string
+}
+
+export function AdminCategoryToggle({
+  checked,
+  onChange,
+  disabled = false,
+  label,
+}: AdminCategoryToggleProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative inline-flex h-6 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-150",
+        checked
+          ? "border-peach/60 bg-peach/40"
+          : "border-[#E8DCD7] bg-warm-ivory",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "inline-block size-4 rounded-full shadow-sm transition-transform duration-150",
+          checked ? "translate-x-6 bg-burgundy" : "translate-x-1 bg-[#B9AFA9]",
+        )}
+      />
+    </button>
+  )
+}
+
+export interface AdminCategoryQuickToggleProps {
   category: {
     id: string
     name: string
     isActive: boolean
   }
-  onToggle: (categoryId: string, newActive: boolean) => void
+  /** Called with the backend-confirmed isActive value after a successful save. */
+  onSuccess: (newActive: boolean) => void
+  /** Called with the error message after a failed save; the row is reloaded. */
   onError: (message: string) => void
-  disabled?: boolean
 }
 
-export function AdminCategoryToggle({ category, onToggle, onError, disabled }: AdminCategoryToggleProps) {
-  const [toggling, setToggling] = React.useState(false)
+export function AdminCategoryQuickToggle({
+  category,
+  onSuccess,
+  onError,
+}: AdminCategoryQuickToggleProps) {
+  const [busy, setBusy] = React.useState(false)
 
-  const handleToggle = async () => {
-    if (toggling || disabled) return
-    setToggling(true)
+  async function toggle() {
+    if (busy) return // Prevent duplicate requests while saving
+    const target = !category.isActive
+    setBusy(true)
     try {
-      const targetActive = !category.isActive
-      const result = await quickToggleCategory(category.id, targetActive)
-      if (result.success) {
-        onToggle(category.id, targetActive)
-        toast.add({
-          title: targetActive ? "Category activated" : "Category deactivated",
-          description: `"${category.name}" is now ${targetActive ? "visible" : "hidden"} in the seller form and public browse.`,
-          type: "success",
-        })
-      } else {
-        throw new Error(result.message)
+      const res = await fetch(
+        `/api/admin/categories/${encodeURIComponent(category.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: target }),
+          cache: "no-store",
+        },
+      )
+      const body = (await res.json().catch(() => null)) as {
+        success?: boolean
+        message?: string
+        data?: { isActive?: boolean }
+      } | null
+
+      if (!res.ok || !body?.success || typeof body.data?.isActive !== "boolean") {
+        // Surface the actual backend error (e.g. validation, session expired).
+        throw new Error(
+          body?.message ?? `Failed to update the category (status ${res.status}).`,
+        )
       }
+
+      // Use the backend-confirmed value, never the optimistic target.
+      const confirmed = body.data.isActive
+      toast.add({
+        title: confirmed ? "Category activated" : "Category deactivated",
+        description: `"${category.name}" is now ${confirmed ? "visible" : "hidden"} in the seller form and public browse.`,
+        type: "success",
+      })
+      onSuccess(confirmed)
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to toggle category."
-      onError(message)
+      const message = err instanceof Error ? err.message : "Failed to toggle the category."
       toast.add({ title: "Toggle failed", description: message, type: "error" })
+      onError(message)
     } finally {
-      setToggling(false)
+      setBusy(false)
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleToggle}
-      aria-label={`${category.isActive ? "Deactivate" : "Activate"} ${category.name}`}
-      disabled={disabled || toggling}
-      className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E8DCD7] bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/30 hover:bg-warm-ivory hover:text-burgundy",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2",
-        toggling && "opacity-50 cursor-not-allowed"
-      )}
-    >
-      {toggling ? (
-        <div className="flex items-center gap-1.5">
-          <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
-          <span>Processing</span>
-        </div>
-      ) : (
-        <>
-          <Eye className="size-3.5" aria-hidden="true" />
-          <span>{category.isActive ? "Deactivate" : "Activate"}</span>
-        </>
-      )}
-    </button>
+    <AdminCategoryToggle
+      checked={category.isActive}
+      onChange={() => void toggle()}
+      disabled={busy}
+      label={`Toggle active state for ${category.name}`}
+    />
   )
 }

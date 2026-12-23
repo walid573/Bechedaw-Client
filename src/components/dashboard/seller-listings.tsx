@@ -3,6 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -74,6 +75,12 @@ function formatListedDate(iso: string): string {
 }
 
 function ListingCard({ listing }: { listing: SellerListing }) {
+  const router = useRouter()
+  const [deleting, setDeleting] = React.useState(false)
+  // Controlled dialog state: the confirm flow no longer depends on the
+  // uncontrolled Base UI trigger, so a failed trigger can never silently
+  // swallow the click.
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
   const listedOn = formatListedDate(listing.createdAt)
   const canViewPublicly = listing.status === "active" && listing.publicId !== null
 
@@ -189,14 +196,19 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                   Edit
                 </Link>
 
-                <AlertDialog>
+                <AlertDialog
+                  open={deleteOpen}
+                  onOpenChange={setDeleteOpen}
+                >
                   <AlertDialogTrigger
                     render={
                       <button
                         type="button"
                         aria-label={`Delete ${listing.title}`}
+                        disabled={deleting}
+                        onClick={() => setDeleteOpen(true)}
                         className={cn(
-                          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy",
+                          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy disabled:cursor-not-allowed disabled:opacity-50",
                           focusRing,
                         )}
                       >
@@ -204,7 +216,7 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                         Delete
                       </button>
                     }
-                  >
+                  />
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>Delete this listing?</AlertDialogTitle>
@@ -218,28 +230,37 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={async () => {
-                            const res = await deleteSellerListing(listing.id)
-                            if (res.body.success) {
-                              toast.add({
-                                title: "Listing deleted",
-                                description: `${listing.title} has been removed.`,
-                                type: "success",
-                              })
-                            } else {
-                              toast.add({
-                                title: "Deletion failed",
-                                description: res.body.message,
-                                type: "error",
-                              })
+                            if (deleting) return // Prevent duplicate requests
+                            setDeleting(true)
+                            try {
+                              const res = await deleteSellerListing(listing.id)
+                              if (res.body.success) {
+                                toast.add({
+                                  title: "Listing deleted",
+                                  description: `${listing.title} has been removed.`,
+                                  type: "success",
+                                })
+                                // Re-run the server component so the Seller Hub
+                                // list reflects the deletion.
+                                router.refresh()
+                              } else {
+                                toast.add({
+                                  title: "Deletion failed",
+                                  description: res.body.message,
+                                  type: "error",
+                                })
+                              }
+                            } finally {
+                              setDeleting(false)
                             }
                           }}
-                          className="bg-burgundy text-white hover:bg-burgundy/90"
+                          disabled={deleting}
+                          className="bg-burgundy text-white hover:bg-burgundy/90 disabled:opacity-50"
                         >
-                          Delete Listing
+                          {deleting ? "Deleting..." : "Delete Listing"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
-                  </AlertDialogTrigger>
                 </AlertDialog>
               </>
             )}

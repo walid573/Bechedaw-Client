@@ -191,46 +191,6 @@ export function AdminCategoriesManager() {
     })
   }
 
-  // Quick toggle state for inline UI updates
-  const [togglingCategory, setTogglingCategory] = React.useState<string | null>(null)
-
-  async function handleQuickToggle(category: AdminCategoryItem, targetActive: boolean) {
-    if (togglingCategory) return // Prevent duplicate requests
-    setTogglingCategory(category.id)
-    try {
-      const result = await quickToggleCategory(category.id, targetActive)
-      if (result.success) {
-        // Update local state immediately for better UX
-        setCategories((prev) =>
-          prev.map((c) =>
-            c.id === category.id
-              ? { ...c, isActive: targetActive, updatedAt: result.data.updatedAt }
-              : c
-          )
-        )
-        // Update counts immediately
-        setCounts((prev) => ({
-          ...prev,
-          active: targetActive ? prev.active + 1 : prev.active - 1,
-          inactive: targetActive ? prev.inactive - 1 : prev.inactive + 1,
-        }))
-        toast.add({
-          title: targetActive ? "Category activated" : "Category deactivated",
-          description: `"${category.name}" is now ${targetActive ? "visible" : "hidden"} in the seller form and public browse.`,
-          type: "success",
-        })
-      } else {
-        throw new Error(result.message)
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to toggle category."
-      toast.add({ title: "Toggle failed", description: message, type: "error" })
-    } finally {
-      setTogglingCategory(null)
-    }
-  }
-
-
   function closeForm() {
     if (saving) return
     setForm(null)
@@ -519,7 +479,7 @@ export function AdminCategoriesManager() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[1100px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#F1E4DF] text-[11px] uppercase tracking-wider text-[#8B8585]">
                     <th scope="col" className="px-5 py-3 font-semibold">
@@ -607,11 +567,32 @@ export function AdminCategoriesManager() {
                                 void reload()
                               }}
                             />
+                            <span
+                              className={cn(
+                                "whitespace-nowrap text-[11px] font-medium",
+                                (category.isActive ?? true) ? "text-burgundy" : "text-[#8B8585]",
+                              )}
+                            >
+                              {(category.isActive ?? true) ? "Active" : "Inactive"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-xs tabular-nums text-charcoal/80">
+                          {category.listingCount.toLocaleString("en-US")}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-xs tabular-nums text-charcoal/80">
+                          {category.childCategoryCount.toLocaleString("en-US")}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-xs text-[#8B8585]">
+                          {formatDate(category.createdAt)}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => openEdit(category)}
                               aria-label={`Edit ${category.name}`}
-                              className={cn(secondaryButtonClass, "h-9")}
+                              className={cn(secondaryButtonClass, "h-9 whitespace-nowrap px-3")}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                               Edit
@@ -628,7 +609,7 @@ export function AdminCategoriesManager() {
                               }
                               className={cn(
                                 dangerButtonClass,
-                                "disabled:cursor-not-allowed disabled:opacity-40",
+                                "h-9 whitespace-nowrap px-3 disabled:cursor-not-allowed disabled:opacity-40",
                               )}
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
