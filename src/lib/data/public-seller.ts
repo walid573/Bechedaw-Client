@@ -80,6 +80,7 @@ function normalizeListing(raw: unknown): PublicSellerListing | null {
       ? raw.images.filter((v): v is string => typeof v === "string")
       : [],
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : null,
+    isReserved: raw.isReserved === true ? true : undefined,
   }
 }
 

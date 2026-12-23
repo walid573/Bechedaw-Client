@@ -107,10 +107,12 @@ export function NotificationDropdown({
   const [error, setError] = React.useState<string | null>(null)
   const [markingRead, setMarkingRead] = React.useState<Set<string>>(new Set())
   const [markingAll, setMarkingAll] = React.useState(false)
+  const [actionError, setActionError] = React.useState<string | null>(null)
 
   const fetchNotifications = React.useCallback(async () => {
     setLoading(true)
     setError(null)
+    setActionError(null)
     try {
       const res = await listNotifications(20)
       if (res.body.success && Array.isArray(res.body.data)) {
@@ -172,17 +174,35 @@ export function NotificationDropdown({
   }
 
   const handleMarkAllRead = async () => {
+    // Re-entry guard: never send a second request while one is processing,
+    // and do nothing when there is nothing unread.
+    if (markingAll) return
+    if (!notifications.some((n) => !n.isRead)) return
+
     setMarkingAll(true)
+    setActionError(null)
     try {
       const res = await markAllNotificationsRead()
       if (res.body.success) {
+        // Sync the list and the badge from the confirmed backend response
+        // before closing, so closing can never interrupt the request or
+        // leave a stale unread count behind.
         setNotifications((prev) =>
           prev.map((n) => ({ ...n, isRead: true })),
         )
         setUnreadCount(0)
         onCountChange?.(0)
-        void fetchUnreadCount()
+        onClose()
+      } else {
+        // Keep the dropdown open and surface a meaningful error; nothing is
+        // marked read locally when the backend did not confirm.
+        setActionError(
+          res.body.message ||
+            "Could not mark notifications as read. Please try again.",
+        )
       }
+    } catch {
+      setActionError("Network error. Please check your connection and try again.")
     } finally {
       setMarkingAll(false)
     }
@@ -266,7 +286,7 @@ export function NotificationDropdown({
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-charcoal/10">
         <h2 className="text-sm font-semibold text-charcoal">Notifications</h2>
-        {unreadNotifications.length > 0 && !markingAll && (
+        {unreadNotifications.length > 0 && (
           <Button
             size="xs"
             variant="outline"
@@ -274,10 +294,26 @@ export function NotificationDropdown({
             disabled={markingAll}
             className="text-xs text-burgundy border-burgundy/20 hover:bg-burgundy/5"
           >
-            Mark all as read
+            {markingAll ? (
+              <>
+                <Spinner className="size-3 animate-spin" aria-hidden="true" />
+                Marking…
+              </>
+            ) : (
+              "Mark all as read"
+            )}
           </Button>
         )}
       </div>
+
+      {actionError && (
+        <p
+          role="alert"
+          className="mx-3 mt-2 rounded-lg border border-burgundy/15 bg-burgundy/5 px-3 py-2 text-xs font-medium leading-5 text-burgundy"
+        >
+          {actionError}
+        </p>
+      )}
 
       <div className="max-h-[420px] overflow-y-auto py-1">
         {unreadNotifications.length > 0 && (

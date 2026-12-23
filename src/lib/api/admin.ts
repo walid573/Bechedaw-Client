@@ -80,7 +80,10 @@ export interface AdminPaymentItem {
   amount: number
   currency: string
   transactionId: string | null
+  /** Safe internal failure/expiry reason; null while pending/paid. */
+  failureReason: string | null
   createdAt: string
+  updatedAt: string
   paidAt: string | null
   failedAt: string | null
   expiresAt: string | null

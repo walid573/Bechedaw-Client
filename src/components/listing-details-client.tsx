@@ -4,7 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2 } from "lucide-react"
+import { Heart, MapPin, Clock, ShieldAlert, ArrowRight, Loader2, Lock } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useWishlist } from "@/components/wishlist-provider"
 import { UserAvatar } from "@/components/user-avatar"
@@ -18,6 +18,13 @@ import { cn, isSafeImageUrl } from "@/lib/utils"
 
 const PLACEHOLDER_IMAGE = "/listing-placeholder.svg"
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+
+/** Friendly notice for the backend's specific one-pending-order-per-listing conflict. */
+const RESERVED_TITLE = "This item is already reserved"
+const RESERVED_DESCRIPTION =
+  "Another buyer has already placed an order for this item. Please try again if it becomes available."
+/** Matches only the server-generated message for the duplicate-pending-order unique index. */
+const PENDING_ORDER_CONFLICT_PATTERN = /pending order already exists/i
 const listingDateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -169,6 +176,7 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0)
   const [isCreatingOrder, setIsCreatingOrder] = React.useState(false)
   const [buyError, setBuyError] = React.useState<string | null>(null)
+  const [listingReserved, setListingReserved] = React.useState(false)
   const [showShippingForm, setShowShippingForm] = React.useState(false)
   const [shipping, setShipping] = React.useState<ShippingAddressInput>({
     recipientName: "",
@@ -233,6 +241,10 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
   ].filter((part): part is string => Boolean(part))
 
   const isDatabaseListing = /^[a-f\d]{24}$/i.test(listing.id)
+  // Reservation state: server-derived from actual pending orders (isReserved
+  // from the listing API) or confirmed by a 409 from a just-attempted order.
+  // Never exposes the other buyer's identity or order information.
+  const isReserved = listing.isReserved === true || listingReserved
   const listedDate = formatListedDate(listing.createdAt)
   const displayLocation = formatListingLocation(listing.location)
   const conditionLabel = listing.condition
@@ -240,7 +252,7 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
     : null
 
   async function handleBuyNow() {
-    if (submittingRef.current || isCreatingOrder) return
+    if (submittingRef.current || isCreatingOrder || listingReserved) return
     setBuyError(null)
 
     if (!isDatabaseListing) {
@@ -298,10 +310,30 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
       }
 
       if (!body.success || !body.data?.id) {
+        if (!body.success) {
+          // Handle ONLY the backend's specific one-pending-order-per-listing
+          // conflict (unique partial index on the listing). Other 409s (e.g.
+          // order-number generation retries) keep the generic error path.
+          // No other buyer's identity or order details are involved or shown.
+          const reservedByAnotherBuyer =
+            status === 409 &&
+            body.error.code === "CONFLICT" &&
+            PENDING_ORDER_CONFLICT_PATTERN.test(body.message)
+          if (reservedByAnotherBuyer) {
+            setListingReserved(true)
+            setShowShippingForm(false)
+            setBuyError(RESERVED_DESCRIPTION)
+            toast.add({
+              title: RESERVED_TITLE,
+              description: RESERVED_DESCRIPTION,
+              type: "info",
+            })
+            return
+          }
+        }
+
         const errorMessage = !body.success
-          ? body.error.code === "CONFLICT"
-            ? "An order is already pending for this listing. Check My Orders or try again later."
-            : body.message
+          ? body.message
           : "Could not create your order. Please try again."
         setBuyError(errorMessage)
         toast.add({
@@ -430,10 +462,17 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
             <span className="text-[11px] font-bold uppercase tracking-widest text-charcoal/45">
               {listing.category}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Available
-            </span>
+            {isReserved ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                <Lock className="size-3.5" aria-hidden="true" />
+                Reserved
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Available
+              </span>
+            )}
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-charcoal mb-4">
@@ -467,7 +506,7 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
           <div className="space-y-3">
             <button
               type="button"
-              disabled={isCreatingOrder || !hydrated}
+              disabled={isReserved || isCreatingOrder || !hydrated}
               onClick={handleBuyNow}
               aria-busy={isCreatingOrder}
               className="w-full flex items-center justify-center gap-2 py-3.5 bg-burgundy text-white font-semibold rounded-xl hover:bg-burgundy/90 transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
@@ -477,12 +516,25 @@ export function ListingDetailsClient({ listing, seller }: ListingDetailsClientPr
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   Creating Order…
                 </>
+              ) : isReserved ? (
+                <>
+                  <Lock className="size-4" aria-hidden="true" />
+                  Already Reserved
+                </>
               ) : (
                 <>
                   Buy Now <ArrowRight className="size-4" aria-hidden="true" />
                 </>
               )}
             </button>
+            {isReserved && !buyError && (
+              <p
+                role="status"
+                className="mt-3 rounded-xl border border-charcoal/10 bg-warm-ivory/70 px-3.5 py-2.5 text-xs leading-5 text-charcoal/65"
+              >
+                {RESERVED_DESCRIPTION}
+              </p>
+            )}
             {buyError && (
               <p
                 role="alert"

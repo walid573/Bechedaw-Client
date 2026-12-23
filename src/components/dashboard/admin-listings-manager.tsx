@@ -505,7 +505,10 @@ export function AdminListingsManager() {
           <div className="overflow-hidden rounded-2xl border border-[#EFE2DC] bg-white shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left">
+              {/* min-width keeps the actions column intact on narrower desktop/
+                  tablet viewports: the table scrolls horizontally instead of
+                  squeezing and clipping the action buttons. */}
+              <table className="w-full min-w-[920px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#F3E7E2] text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
                     <th className="px-5 py-3.5">Product</th>
@@ -514,7 +517,7 @@ export function AdminListingsManager() {
                     <th className="px-4 py-3.5">Price</th>
                     <th className="px-4 py-3.5">Submitted</th>
                     <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="whitespace-nowrap px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F5EAE5] text-sm">
@@ -559,14 +562,14 @@ export function AdminListingsManager() {
                           <ListingStatusBadge status={item.status} />
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <div className="inline-flex flex-col items-end gap-1.5">
+                          <div className="inline-flex flex-col items-end gap-2">
                             {item.status === "pending" && (
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center justify-end gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setApproveTarget(item)}
                                   className={cn(
-                                    "inline-flex h-7 items-center rounded-md bg-burgundy px-2.5 text-[11px] font-semibold text-white hover:bg-burgundy/90",
+                                    "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-burgundy px-2.5 text-[11px] font-semibold text-white hover:bg-burgundy/90",
                                     focusRing,
                                   )}
                                 >
@@ -579,7 +582,7 @@ export function AdminListingsManager() {
                                     setRejectionReason("")
                                   }}
                                   className={cn(
-                                    "inline-flex h-7 items-center rounded-md border border-[#E8DCD7] bg-white px-2.5 text-[11px] font-semibold text-charcoal hover:border-red-300 hover:bg-red-50 hover:text-red-700",
+                                    "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#E8DCD7] bg-white px-2.5 text-[11px] font-semibold text-charcoal hover:border-red-300 hover:bg-red-50 hover:text-red-700",
                                     focusRing,
                                   )}
                                 >
@@ -595,11 +598,11 @@ export function AdminListingsManager() {
                                       type="button"
                                       onClick={() => setRemoveTarget(item)}
                                       className={cn(
-                                        "inline-flex h-7 items-center rounded-md border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100",
+                                        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100",
                                         focusRing,
                                       )}
                                     >
-                                      <Trash2 className="size-3" aria-hidden="true" />
+                                      <Trash2 className="size-3 shrink-0" aria-hidden="true" />
                                       Remove
                                     </button>
                                   }
@@ -631,7 +634,7 @@ export function AdminListingsManager() {
                               type="button"
                               onClick={() => setDetailListing(item)}
                               className={cn(
-                                "inline-flex h-7 items-center rounded-md border border-[#E8DCD7] bg-white px-2.5 text-[11px] font-semibold text-charcoal hover:border-burgundy/30 hover:bg-warm-ivory",
+                                "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#E8DCD7] bg-white px-2.5 text-[11px] font-semibold text-charcoal hover:border-burgundy/30 hover:bg-warm-ivory",
                                 focusRing,
                               )}
                             >
@@ -693,7 +696,7 @@ export function AdminListingsManager() {
                             type="button"
                             onClick={() => setApproveTarget(item)}
                             className={cn(
-                              "h-8 rounded-lg bg-burgundy px-3 text-xs font-semibold text-white",
+                              "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-burgundy px-3 text-xs font-semibold text-white",
                               focusRing,
                             )}
                           >
@@ -706,7 +709,7 @@ export function AdminListingsManager() {
                               setRejectionReason("")
                             }}
                             className={cn(
-                              "h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700",
+                              "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700",
                               focusRing,
                             )}
                           >
@@ -722,11 +725,11 @@ export function AdminListingsManager() {
                                 type="button"
                                 onClick={() => setRemoveTarget(item)}
                                 className={cn(
-                                  "h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700",
+                                  "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700",
                                   focusRing,
                                 )}
                               >
-                                <Trash2 className="size-3.5" aria-hidden="true" />
+                                <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
                                 Remove
                               </button>
                             }
@@ -758,7 +761,7 @@ export function AdminListingsManager() {
                         type="button"
                         onClick={() => setDetailListing(item)}
                         className={cn(
-                          "h-8 rounded-lg border border-[#E8DCD7] bg-white px-3 text-xs font-semibold text-charcoal",
+                          "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E8DCD7] bg-white px-3 text-xs font-semibold text-charcoal",
                           focusRing,
                         )}
                       >

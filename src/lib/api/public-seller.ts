@@ -44,6 +44,8 @@ export interface PublicSellerListing {
   imageAlt: string
   images: string[]
   createdAt: string | null
+  /** True while another buyer's pending order reserves this listing. */
+  isReserved?: boolean
 }
 
 export interface PublicSellerProfileData {
@@ -112,5 +114,6 @@ export function toListingCardModel(item: PublicSellerListing): Listing {
     imageAlt: item.imageAlt || item.title,
     images: safeImages.length > 0 ? safeImages : undefined,
     createdAt: item.createdAt ?? undefined,
+    isReserved: item.isReserved === true ? true : undefined,
   }
 }

@@ -539,13 +539,24 @@ export function AdminPaymentsManager() {
         <div className="flex flex-wrap items-center gap-2">
           {STATUS_TABS.map((tab) => {
             const active = isTabActive(tab)
+            // Every status tab shows its live count from the backend's
+            // filter-aware totals, so an empty tab (e.g. Pending with no
+            // in-flight checkouts) is explicit rather than mysterious.
             const countBadge =
               tab.kind === "manual_review"
                 ? kpis.manualReview
                 : tab.kind === "refund_processing"
                   ? kpis.refundProcessing
-                  : tab.kind === "status" && tab.value === "refunded"
-                    ? kpis.refunded
+                  : tab.kind === "status"
+                    ? tab.value === ""
+                      ? kpis.total
+                      : tab.value === "paid"
+                        ? kpis.successful
+                        : tab.value === "pending"
+                          ? kpis.pending
+                          : tab.value === "failed"
+                            ? kpis.failed
+                            : kpis.refunded
                     : null
             return (
               <button
@@ -1092,10 +1103,24 @@ export function AdminPaymentsManager() {
                     {selectedPayment.transactionId ?? "Not assigned"}
                   </dd>
                 </div>
+                {selectedPayment.failureReason && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#8B8585]">Failure Reason</dt>
+                    <dd className="max-w-[65%] text-right font-semibold text-charcoal">
+                      {selectedPayment.failureReason}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <dt className="text-[#8B8585]">Created Date</dt>
                   <dd className="font-semibold text-charcoal">
                     {formatDate(selectedPayment.createdAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#8B8585]">Updated Date</dt>
+                  <dd className="font-semibold text-charcoal">
+                    {formatDate(selectedPayment.updatedAt)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">

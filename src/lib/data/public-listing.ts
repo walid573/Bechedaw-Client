@@ -27,6 +27,7 @@ export interface PublicListingRecord {
   categoryId?: { name?: unknown; slug?: unknown } | string | null
   seller?: { name?: unknown; image?: unknown } | null
   sellerId?: { _id?: unknown; id?: unknown; name?: unknown; image?: unknown } | string | null
+  isReserved?: unknown
 }
 
 function asString(value: unknown): string | null {
@@ -91,6 +92,8 @@ export function normalizePublicListing(record: PublicListingRecord): Listing | n
     sellerName: sellerName ?? undefined,
     sellerImage: sellerImage ?? undefined,
     categorySlug,
+    // Derived reservation flag from the backend's actual pending orders.
+    isReserved: record.isReserved === true ? true : undefined,
   }
 }
 

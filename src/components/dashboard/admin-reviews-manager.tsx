@@ -89,6 +89,9 @@ export function AdminReviewsManager() {
     rating5: 0,
   })
   const [totalPages, setTotalPages] = React.useState(1)
+  // Filtered total (drives pagination text) — separate from the global
+  // rating summary in `counts`, which always describes ALL reviews.
+  const [filteredTotal, setFilteredTotal] = React.useState(0)
   const [page, setPage] = React.useState(1)
 
   const [searchInput, setSearchInput] = React.useState("")
@@ -131,6 +134,7 @@ export function AdminReviewsManager() {
         if (!active) return
         setReviews(res.items)
         setCounts(res.meta.counts)
+        setFilteredTotal(res.meta.total)
         setTotalPages(Math.max(1, res.meta.totalPages))
         setError(null)
       } catch (err) {
@@ -162,6 +166,7 @@ export function AdminReviewsManager() {
       })
       setReviews(res.items)
       setCounts(res.meta.counts)
+      setFilteredTotal(res.meta.total)
       setTotalPages(Math.max(1, res.meta.totalPages))
       setError(null)
     } catch (err) {
@@ -470,8 +475,8 @@ export function AdminReviewsManager() {
 
             <div className={cn(dashboardPaginationClass, "mt-auto")}>
               <span role="status" aria-live="polite">
-                Page {page} of {totalPages} · {counts.total}{" "}
-                {counts.total === 1 ? "review" : "reviews"}
+                Page {page} of {totalPages} · {filteredTotal}{" "}
+                {filteredTotal === 1 ? "review" : "reviews"}
               </span>
               <div className="flex items-center gap-2">
                 <button

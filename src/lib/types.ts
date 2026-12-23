@@ -46,6 +46,13 @@ export interface Listing {
   categorySlug?: string
   /** Admin-featured flag from the backend (homepage Featured section). */
   isFeatured?: boolean
+  /**
+   * True while another buyer's pending order reserves this listing.
+   * Server-derived from actual pending orders — the listing stays `active`
+   * but checkout is blocked until the order is cancelled/expired/confirmed.
+   * Absent/false means normally available.
+   */
+  isReserved?: boolean
 }
 
 export interface Category {

@@ -4,7 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Heart } from "lucide-react"
+import { Heart, Lock } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { useWishlist } from "@/components/wishlist-provider"
 import type { Listing } from "@/lib/types"
@@ -49,6 +49,15 @@ export function ListingCard({ listing }: ListingCardProps) {
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
+          {listing.isReserved && (
+            <span
+              className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-charcoal/85 px-2.5 py-1 text-[10px] font-semibold text-warm-ivory shadow-sm backdrop-blur-sm"
+              aria-label="Reserved by another buyer"
+            >
+              <Lock className="size-3" aria-hidden="true" />
+              Reserved
+            </span>
+          )}
         </div>
 
         <div className="px-3.5 pb-4 pt-3">
