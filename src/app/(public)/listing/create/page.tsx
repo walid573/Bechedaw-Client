@@ -103,6 +103,9 @@ export default function CreateListing() {
   const previewRef = React.useRef<HTMLElement>(null)
   const submittingRef = React.useRef(false)
 
+  /** While a submission is in flight, every form interaction is locked. */
+  const formLocked = isSubmitting
+
   const formattedPrice = price ? Number(price).toLocaleString("en-US") : ""
 
   // Load real categories on page load.
@@ -145,6 +148,7 @@ export default function CreateListing() {
   }, [images])
 
   const addFiles = (files: FileList | File[]) => {
+    if (formLocked) return
     const accepted: ImageState[] = Array.from(files)
       .filter((f) => ALLOWED_IMAGE_TYPES.includes(f.type))
       .filter((f) => f.size > 0 && f.size <= MAX_IMAGE_BYTES)
@@ -161,6 +165,7 @@ export default function CreateListing() {
   }
 
   const removeImage = (index: number) => {
+    if (formLocked) return
     setImages((prev) => {
       URL.revokeObjectURL(prev[index].preview)
       return prev.filter((_, i) => i !== index)
@@ -168,6 +173,7 @@ export default function CreateListing() {
   }
 
   const moveImage = (index: number, direction: -1 | 1) => {
+    if (formLocked) return
     setImages((prev) => {
       const next = [...prev]
       const target = index + direction
@@ -399,7 +405,8 @@ export default function CreateListing() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="font-medium underline underline-offset-2"
+                      disabled={formLocked}
+                      className="font-medium underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       browse files
                     </button>
@@ -412,6 +419,7 @@ export default function CreateListing() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
+                    disabled={formLocked}
                     className="sr-only"
                     aria-label="Upload product images"
                     onChange={(e) => {
@@ -453,8 +461,9 @@ export default function CreateListing() {
                             <button
                               type="button"
                               onClick={() => moveImage(index, -1)}
+                              disabled={formLocked}
                               aria-label="Move photo earlier"
-                              className="flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm"
+                              className="flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               <ArrowLeft className="size-2.5" aria-hidden="true" />
                             </button>
@@ -463,8 +472,9 @@ export default function CreateListing() {
                             <button
                               type="button"
                               onClick={() => moveImage(index, 1)}
+                              disabled={formLocked}
                               aria-label="Move photo later"
-                              className="flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm"
+                              className="flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               <ArrowRight className="size-2.5" aria-hidden="true" />
                             </button>
@@ -472,8 +482,9 @@ export default function CreateListing() {
                           <button
                             type="button"
                             onClick={() => removeImage(index)}
+                            disabled={formLocked}
                             aria-label="Remove photo"
-                            className="ml-auto flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm"
+                            className="ml-auto flex size-5 items-center justify-center rounded-full bg-white text-charcoal shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <X className="size-2.5" aria-hidden="true" />
                           </button>
@@ -497,8 +508,9 @@ export default function CreateListing() {
                         required
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
+                        disabled={formLocked}
                         placeholder="e.g., Apple iPhone 13"
-                        className={fieldClass}
+                        className={cn(fieldClass, "disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                       />
                     </div>
                     <div>
@@ -509,7 +521,8 @@ export default function CreateListing() {
                         id="category"
                         value={categoryId}
                         onChange={(e) => setCategoryId(e.target.value)}
-                        className={cn(fieldClass, "appearance-none bg-[length:10px] bg-[right_12px_center] bg-no-repeat")}
+                        disabled={formLocked}
+                        className={cn(fieldClass, "appearance-none bg-[length:10px] bg-[right_12px_center] bg-no-repeat disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                         style={{
                           backgroundImage:
                             "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
@@ -550,8 +563,9 @@ export default function CreateListing() {
                       id="description"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
+                      disabled={formLocked}
                       placeholder="Describe your product..."
-                      className={cn(fieldClass, "h-28 resize-none py-2.5 leading-6")}
+                      className={cn(fieldClass, "h-28 resize-none py-2.5 leading-6 disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                     />
                   </div>
                 </div>
@@ -574,8 +588,9 @@ export default function CreateListing() {
                         inputMode="numeric"
                         value={price}
                         onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+                        disabled={formLocked}
                         placeholder="45,000"
-                        className={cn(fieldClass, "pl-8")}
+                        className={cn(fieldClass, "pl-8 disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                       />
                     </div>
                   </div>
@@ -588,8 +603,9 @@ export default function CreateListing() {
                           type="button"
                           onClick={() => setCondition(option.value)}
                           aria-pressed={condition === option.value}
+                          disabled={formLocked}
                           className={cn(
-                            "h-10 rounded-lg border text-xs font-medium transition-colors",
+                            "h-10 rounded-lg border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                             condition === option.value
                               ? "border-burgundy/50 bg-[#ffe6df] text-burgundy"
                               : "border-burgundy/10 bg-white text-charcoal/65 hover:bg-warm-ivory",
@@ -614,7 +630,8 @@ export default function CreateListing() {
                       id="city"
                       value={city}
                       onChange={(e) => setCity(e.target.value as typeof CITIES[number])}
-                      className={cn(fieldClass, "appearance-none bg-[length:10px] bg-[right_12px_center] bg-no-repeat")}
+                      disabled={formLocked}
+                      className={cn(fieldClass, "appearance-none bg-[length:10px] bg-[right_12px_center] bg-no-repeat disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                       style={{
                         backgroundImage:
                           "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
@@ -633,8 +650,9 @@ export default function CreateListing() {
                       id="area"
                       value={area}
                       onChange={(e) => setArea(e.target.value)}
+                      disabled={formLocked}
                       placeholder="e.g., Dhanmondi"
-                      className={fieldClass}
+                      className={cn(fieldClass, "disabled:cursor-not-allowed disabled:bg-warm-ivory/60 disabled:text-charcoal/60")}
                     />
                   </div>
                 </div>
@@ -691,16 +709,17 @@ export default function CreateListing() {
                 <button
                   type="submit"
                   disabled={isSubmitting || categoriesStatus !== "done"}
+                  aria-busy={isSubmitting}
                   className={cn(
-                    "h-11 w-full px-5 text-xs font-bold text-white transition-colors",
+                    "inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap px-5 text-xs font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2",
                     isSubmitting || categoriesStatus !== "done"
-                      ? "bg-burgundy/40 cursor-not-allowed"
+                      ? "cursor-not-allowed bg-burgundy/40"
                       : "bg-burgundy hover:bg-burgundy/90",
                   )}
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
                       Submitting…
                     </>
                   ) : (

@@ -5,6 +5,7 @@ const ALLOWED_PARAMS = [
   "search",
   "status",
   "provider",
+  "refundStatus",
   "requiresManualReview",
   "dateRange",
   "sort",

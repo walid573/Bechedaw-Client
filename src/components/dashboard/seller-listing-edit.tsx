@@ -251,8 +251,10 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
     }
 
     const priceNumber = Number(price.replace(/,/g, ""))
-    if (!Number.isInteger(priceNumber) || priceNumber < 0) {
-      setSubmitError("Price must be a whole number of BDT, zero or greater.")
+    // Mirrors the backend rule (price ≥ 1) so sellers get a clear message
+    // instead of a generic validation failure from the server.
+    if (!Number.isInteger(priceNumber) || priceNumber < 1) {
+      setSubmitError("Price must be a whole number of BDT, at least ৳1.")
       return
     }
 
@@ -477,8 +479,10 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
               </p>
             </div>
 
+            {/* 2 columns on small phones keeps preview + controls usable;
+                3 columns on larger phones, 5 from sm up. */}
             {totalImages > 0 ? (
-              <ul className="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              <ul className="mb-4 grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 sm:grid-cols-5">
                 {keptImages.map((src, index) => (
                   <li
                     key={`kept-${src}-${index}`}

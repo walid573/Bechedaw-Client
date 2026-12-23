@@ -28,6 +28,22 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
+// Listing images may be uploaded http(s) URLs (Cloudinary) or safe local
+// public-asset paths (seeded/legacy listings store e.g. "/listing-books.jpg",
+// served from the app's public directory). Reject protocol-relative and
+// traversal paths; mirrors the backend listing image rule.
+const SAFE_LOCAL_IMAGE_PATH = /^\/(?!\/)[A-Za-z0-9._~%\-/]+$/
+
+function isListingImage(value: unknown): value is string {
+  if (typeof value !== "string") return false
+  const trimmed = value.trim()
+  if (trimmed.length === 0 || trimmed.length > MAX_URL_LENGTH) return false
+  if (SAFE_LOCAL_IMAGE_PATH.test(trimmed)) {
+    return !trimmed.split("/").some((segment) => segment === ".." || segment === ".")
+  }
+  return isHttpUrl(trimmed)
+}
+
 /** Builds the allowlisted partial payload, rejecting anything unexpected. */
 function buildPayload(
   body: unknown,
@@ -68,8 +84,11 @@ function buildPayload(
     payload.condition = input.condition
   }
   if (input.images !== undefined) {
-    if (!Array.isArray(input.images) || !input.images.every(isHttpUrl)) {
-      return { ok: false, message: "Images must be a list of uploaded image URLs." }
+    if (!Array.isArray(input.images) || !input.images.every(isListingImage)) {
+      return {
+        ok: false,
+        message: "Images must be uploaded image URLs or valid local asset paths.",
+      }
     }
     if (input.images.length > MAX_IMAGES) {
       return { ok: false, message: `A listing can have at most ${MAX_IMAGES} images.` }

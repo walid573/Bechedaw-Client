@@ -375,6 +375,7 @@ export function AdminPaymentsManager() {
       pendingAmount: counts?.totals.pending ?? 0,
       failed: counts?.failed ?? 0,
       failedAmount: counts?.totals.failed ?? 0,
+      expired: counts?.expired ?? 0,
       refunded: counts?.refunded ?? 0,
       refundedAmount: counts?.totals.refunded ?? 0,
       refundProcessing: counts?.refundProcessing ?? 0,
@@ -556,7 +557,9 @@ export function AdminPaymentsManager() {
                           ? kpis.pending
                           : tab.value === "failed"
                             ? kpis.failed
-                            : kpis.refunded
+                            : tab.value === "expired"
+                              ? kpis.expired
+                              : kpis.refunded
                     : null
             return (
               <button
@@ -810,12 +813,18 @@ export function AdminPaymentsManager() {
           <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-[#EFE2DC] bg-white p-10 text-center", DASHBOARD_DATA_MIN_HEIGHT)}>
             <CreditCard className="size-9 text-peach" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-charcoal">
-              {hasActiveFilters ? "No payments match your filters" : "No payments yet"}
+              {refundProcessingFilter
+                ? "No refunds currently processing."
+                : hasActiveFilters
+                  ? "No payments match your filters"
+                  : "No payments yet"}
             </p>
             <p className="mt-1 text-xs text-[#8B8585]">
-              {hasActiveFilters
-                ? "Try clearing your search or selecting a different payment status."
-                : "Payments will appear here once buyers start checking out."}
+              {refundProcessingFilter
+                ? "Refunds appear here after an admin initiates one and until Stripe confirms the final state."
+                : hasActiveFilters
+                  ? "Try clearing your search or selecting a different payment status."
+                  : "Payments will appear here once buyers start checking out."}
             </p>
             {hasActiveFilters && (
               <button
