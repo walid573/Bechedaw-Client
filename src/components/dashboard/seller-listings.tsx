@@ -9,23 +9,38 @@ import {
   CalendarDays,
   CircleX,
   Clock3,
+  Eye,
   MapPin,
   Package,
   Pencil,
   Plus,
   Search,
   SearchX,
+  Trash2,
   X,
 } from "lucide-react"
 import type {
   SellerListing,
   SellerListingStatus,
 } from "@/lib/api/seller"
+import { deleteSellerListing } from "@/lib/api/seller"
 import { formatConditionLabel } from "@/lib/conditions"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
 import { DASHBOARD_DATA_MIN_HEIGHT } from "@/components/dashboard/dashboard-layout"
 import { StatusPill } from "@/components/dashboard/status-pill"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { toast } from "@/components/ui/toast"
 
 type StatusFilter = "all" | SellerListingStatus
 
@@ -35,6 +50,7 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "pending", label: "Pending" },
   { value: "sold", label: "Sold" },
   { value: "rejected", label: "Rejected" },
+  { value: "removed", label: "Removed" },
 ]
 
 const focusRing =
@@ -106,6 +122,13 @@ function ListingCard({ listing }: { listing: SellerListing }) {
               <dd>Listed {listedOn}</dd>
             </div>
           )}
+          {typeof listing.views === "number" && (
+            <div className="inline-flex items-center gap-1.5">
+              <dt className="sr-only">Views</dt>
+              <Eye className="size-3.5 shrink-0 text-charcoal/35" aria-hidden="true" />
+              <dd>{listing.views} view{listing.views === 1 ? "" : "s"}</dd>
+            </div>
+          )}
         </dl>
 
         <div className="mt-auto pt-4">
@@ -141,22 +164,84 @@ function ListingCard({ listing }: { listing: SellerListing }) {
                     {listing.rejectionReason ?? "Not approved — edit to resubmit"}
                   </>
                 )}
+                {listing.status === "removed" && (
+                  <>
+                    <CircleX className="size-3.5 shrink-0 text-charcoal/40" aria-hidden="true" />
+                    Removed by an administrator
+                  </>
+                )}
               </p>
             )}
 
-            {/* Sold listings are historical records and are not editable. */}
-            {listing.status !== "sold" && (
-              <Link
-                href={`/dashboard/seller/listings/${listing.id}/edit`}
-                aria-label={`Edit ${listing.title}`}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy",
-                  focusRing,
-                )}
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                Edit
-              </Link>
+            {/* Sold listings are historical records and removed listings are final
+                moderation outcomes — the backend rejects both, so neither is editable. */}
+            {listing.status !== "sold" && listing.status !== "removed" && (
+              <>
+                <Link
+                  href={`/dashboard/seller/listings/${listing.id}/edit`}
+                  aria-label={`Edit ${listing.title}`}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy",
+                    focusRing,
+                  )}
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                  Edit
+                </Link>
+
+                <AlertDialog>
+                  <AlertDialogTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={`Delete ${listing.title}`}
+                        className={cn(
+                          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-burgundy/20 bg-white px-3.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/40 hover:bg-warm-ivory hover:text-burgundy",
+                          focusRing,
+                        )}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Delete
+                      </button>
+                    }
+                  >
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete this listing?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {listing.title} will be permanently removed. This action
+                          cannot be undone. Listings with orders, payments, or
+                          reviews cannot be deleted.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={async () => {
+                            const res = await deleteSellerListing(listing.id)
+                            if (res.body.success) {
+                              toast.add({
+                                title: "Listing deleted",
+                                description: `${listing.title} has been removed.`,
+                                type: "success",
+                              })
+                            } else {
+                              toast.add({
+                                title: "Deletion failed",
+                                description: res.body.message,
+                                type: "error",
+                              })
+                            }
+                          }}
+                          className="bg-burgundy text-white hover:bg-burgundy/90"
+                        >
+                          Delete Listing
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialogTrigger>
+                </AlertDialog>
+              </>
             )}
           </div>
         </div>
@@ -177,6 +262,7 @@ export function SellerListings({ listings }: { listings: SellerListing[] }) {
       pending: 0,
       sold: 0,
       rejected: 0,
+      removed: 0,
     }
     for (const listing of listings) counts[listing.status] += 1
     return counts

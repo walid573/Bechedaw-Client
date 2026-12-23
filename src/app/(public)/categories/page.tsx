@@ -48,6 +48,42 @@ const CATEGORY_IMAGES: Record<string, { src: string; alt: string }> = {
     src: "/category-gaming-entertainment.svg",
     alt: "Game controller, cartridge and handheld console",
   },
+  "mobile-phones-tablets": {
+    src: "/category-mobile-phones-tablets.jpg",
+    alt: "Smartphones and tablet on a desk",
+  },
+  "computers-accessories": {
+    src: "/category-computers-accessories.jpg",
+    alt: "Laptop and computer accessories on a desk",
+  },
+  "home-appliances": {
+    src: "/category-home-appliances.jpg",
+    alt: "Everyday kitchen and home appliances",
+  },
+  furniture: {
+    src: "/category-furniture.jpg",
+    alt: "Comfortable sofa in a bright living room",
+  },
+  "beauty-personal-care": {
+    src: "/category-beauty-personal-care.jpg",
+    alt: "Skincare and personal care essentials",
+  },
+  "toys-games": {
+    src: "/category-toys-games.jpg",
+    alt: "Colorful toys and games for children",
+  },
+  "musical-instruments": {
+    src: "/category-musical-instruments.jpg",
+    alt: "Acoustic guitar and musical instruments",
+  },
+  "pets-pet-supplies": {
+    src: "/category-pets-pet-supplies.jpg",
+    alt: "Pet supplies for cats and dogs",
+  },
+  "tools-hardware": {
+    src: "/category-tools-hardware.jpg",
+    alt: "Hand tools and hardware for home repairs",
+  },
 }
 
 function categoryImage(slug: string) {

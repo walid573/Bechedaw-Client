@@ -29,7 +29,6 @@ const focusRing =
 const cardClass =
   "rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]"
 
-const headingStyle = { fontFamily: "var(--font-admin-heading)" } as const
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -139,7 +138,7 @@ function KpiCard({
           "mt-2 text-3xl font-bold tracking-tight tabular-nums",
           accent ? "text-burgundy" : "text-charcoal",
         )}
-        style={headingStyle}
+       
       >
         {value}
       </p>
@@ -289,7 +288,7 @@ export function AdminOverview() {
         <div>
           <h1
             className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-            style={headingStyle}
+           
           >
             Admin Overview
           </h1>
@@ -453,7 +452,7 @@ export function AdminOverview() {
           >
             <div className={cn(cardClass, "lg:col-span-7")}>
               <div className="mb-4">
-                <h2 className="text-base font-bold text-charcoal" style={headingStyle}>
+                <h2 className="text-base font-bold text-charcoal">
                   Marketplace Activity Over Time
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
@@ -474,7 +473,7 @@ export function AdminOverview() {
 
             <div className={cn(cardClass, "lg:col-span-5")}>
               <div className="mb-6">
-                <h2 className="text-base font-bold text-charcoal" style={headingStyle}>
+                <h2 className="text-base font-bold text-charcoal">
                   Listing Status Distribution
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
@@ -496,7 +495,7 @@ export function AdminOverview() {
           >
             <div className={cn(cardClass, "lg:col-span-5")}>
               <div className="mb-6">
-                <h2 className="text-base font-bold text-charcoal" style={headingStyle}>
+                <h2 className="text-base font-bold text-charcoal">
                   Orders by Status
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
@@ -513,7 +512,7 @@ export function AdminOverview() {
 
             <div className={cn(cardClass, "lg:col-span-7")}>
               <div className="mb-4">
-                <h2 className="text-base font-bold text-charcoal" style={headingStyle}>
+                <h2 className="text-base font-bold text-charcoal">
                   Most Popular Categories
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8B8585]">
@@ -552,7 +551,7 @@ export function AdminOverview() {
           >
             <div className={cn(cardClass, "lg:col-span-8")}>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-charcoal" style={headingStyle}>
+                <h2 className="text-base font-bold text-charcoal">
                   Recent Activity
                 </h2>
                 <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B8585]">
@@ -597,7 +596,7 @@ export function AdminOverview() {
             </div>
 
             <div className={cn(cardClass, "h-fit lg:col-span-4")}>
-              <h2 className="mb-4 text-base font-bold text-charcoal" style={headingStyle}>
+              <h2 className="mb-4 text-base font-bold text-charcoal">
                 Quick Actions
               </h2>
 

@@ -7,7 +7,7 @@ export default function SellerSettingsLoading() {
       aria-busy="true"
       aria-label="Loading profile settings"
     >
-      <div className="mx-auto w-full max-w-[1200px]">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="h-8 w-48 animate-pulse rounded bg-warm-ivory" />
         <div className="mt-2 h-4 w-80 max-w-full animate-pulse rounded bg-warm-ivory" />
         <DashboardFormSkeleton />

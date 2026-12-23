@@ -1,32 +1,47 @@
 import type { WhyFeature } from "@/lib/types"
 
-/** Static content for the "Why Bechedaw" section. */
+/**
+ * Static content for the "Why Bechedaw" section. Each claim mirrors an
+ * implemented platform feature: sellers pass an admin-approved application
+ * (with verification document), listings start as `pending` and only go
+ * public once an admin marks them `active`, payments run through Stripe
+ * Checkout, reviews come from delivered orders, and the Gemini-powered
+ * assistant answers shopping questions and recommends listings.
+ */
 export const whyFeatures: WhyFeature[] = [
   {
     number: "01",
-    title: "Better Value",
-    description: "Discover pre-loved products at prices that fit your budget.",
-    icon: "tag",
+    title: "Verified Sellers",
+    description:
+      "Sellers join through an application that our team reviews and approves before they can list.",
+    icon: "shieldCheck",
   },
   {
     number: "02",
-    title: "More to Discover",
+    title: "Moderated Listings",
     description:
-      "Explore different categories and find products that match your needs and interests.",
-    icon: "compass",
+      "Every listing is reviewed by our team before it becomes publicly visible.",
+    icon: "badgeCheck",
   },
   {
     number: "03",
-    title: "Shop More Thoughtfully",
+    title: "Secure Payments",
     description:
-      "Give useful products another chance instead of letting them go to waste.",
-    icon: "recycle",
+      "Check out through Stripe's secure payment flow — your card details never touch our servers.",
+    icon: "creditCard",
   },
   {
     number: "04",
-    title: "Local Finds",
+    title: "Community Reviews",
     description:
-      "Discover pre-owned products listed by people in your community.",
-    icon: "mapPin",
+      "Buyers review sellers after delivery, so you can learn from real purchase experiences.",
+    icon: "star",
+  },
+  {
+    number: "05",
+    title: "AI Shopping Assistant",
+    description:
+      "Ask the built-in assistant for shopping help — it answers questions and suggests listings.",
+    icon: "sparkles",
   },
 ]

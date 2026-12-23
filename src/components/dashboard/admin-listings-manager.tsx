@@ -4,12 +4,15 @@ import * as React from "react"
 import Image from "next/image"
 import {
   AlertCircle,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
   Package,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react"
 import { toast } from "@/components/ui/toast"
@@ -18,10 +21,23 @@ import {
   fetchAdminListings,
   fetchPublicCategories,
   rejectAdminListing,
+  removeAdminListing,
   type AdminListingItem,
+  type AdminListingSort,
   type AdminListingStatus,
   type AdminListingsCounts,
 } from "@/lib/api/admin"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { formatConditionLabel } from "@/lib/conditions"
 import { cn } from "@/lib/utils"
 
@@ -52,6 +68,13 @@ function formatBdt(amount: number): string {
 }
 
 function ListingStatusBadge({ status }: { status: AdminListingStatus }) {
+  if (status === "removed") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-[#E8DCD7] bg-[#F6EFEA] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-charcoal/60">
+        REMOVED
+      </span>
+    )
+  }
   if (status === "active") {
     return (
       <span className="inline-flex items-center rounded-full border border-[#E5D4CE] bg-[#FDF2EE] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-burgundy">
@@ -86,6 +109,7 @@ const STATUS_TABS: Array<{ label: string; value: AdminListingStatus | "" }> = [
   { label: "Active", value: "active" },
   { label: "Rejected", value: "rejected" },
   { label: "Sold", value: "sold" },
+  { label: "Removed", value: "removed" },
 ]
 
 export function AdminListingsManager() {
@@ -96,6 +120,7 @@ export function AdminListingsManager() {
     active: 0,
     rejected: 0,
     sold: 0,
+    removed: 0,
   })
   const [categories, setCategories] = React.useState<Array<{ id: string; name: string }>>([])
 
@@ -105,6 +130,7 @@ export function AdminListingsManager() {
   const [categoryId, setCategoryId] = React.useState("")
   const [sellerFilterId, setSellerFilterId] = React.useState("")
   const [dateRange, setDateRange] = React.useState<"all" | "7d" | "30d">("all")
+  const [sortOrder, setSortOrder] = React.useState<AdminListingSort>("newest")
   const [page, setPage] = React.useState(1)
   const [totalPages, setTotalPages] = React.useState(1)
   const [total, setTotal] = React.useState(0)
@@ -116,6 +142,8 @@ export function AdminListingsManager() {
   const [approveTarget, setApproveTarget] = React.useState<AdminListingItem | null>(null)
   const [rejectTarget, setRejectTarget] = React.useState<AdminListingItem | null>(null)
   const [rejectionReason, setRejectionReason] = React.useState("")
+  const [removeTarget, setRemoveTarget] = React.useState<AdminListingItem | null>(null)
+  const [removeReason, setRemoveReason] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
 
   React.useEffect(() => {
@@ -140,6 +168,7 @@ export function AdminListingsManager() {
         categoryId: categoryId || undefined,
         sellerId: sellerFilterId || undefined,
         dateRange,
+        sort: sortOrder,
         page,
         limit: PAGE_LIMIT,
       })
@@ -152,7 +181,7 @@ export function AdminListingsManager() {
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, debouncedSearch, categoryId, sellerFilterId, dateRange, page])
+  }, [statusFilter, debouncedSearch, categoryId, sellerFilterId, dateRange, sortOrder, page])
 
   React.useEffect(() => {
     let active = true
@@ -162,6 +191,7 @@ export function AdminListingsManager() {
       categoryId: categoryId || undefined,
       sellerId: sellerFilterId || undefined,
       dateRange,
+      sort: sortOrder,
       page,
       limit: PAGE_LIMIT,
     })
@@ -183,7 +213,7 @@ export function AdminListingsManager() {
     return () => {
       active = false
     }
-  }, [statusFilter, debouncedSearch, categoryId, sellerFilterId, dateRange, page])
+  }, [statusFilter, debouncedSearch, categoryId, sellerFilterId, dateRange, sortOrder, page])
 
   const sellerOptions = React.useMemo(() => {
     const map = new Map<string, string>()
@@ -253,6 +283,36 @@ export function AdminListingsManager() {
     }
   }
 
+  async function handleConfirmRemove() {
+    if (!removeTarget || submitting) return
+    const trimmed = removeReason.trim()
+    // The backend requires a reason; keep the same fallback the dialogs used.
+    const reason = trimmed.length >= 3 ? trimmed : "Admin removal"
+    setSubmitting(true)
+    try {
+      await removeAdminListing(removeTarget.id, reason)
+      toast.add({
+        title: "Listing removed",
+        description: `"${removeTarget.title}" is no longer publicly visible.`,
+        type: "success",
+      })
+      setRemoveTarget(null)
+      setRemoveReason("")
+      if (detailListing?.id === removeTarget.id) setDetailListing(null)
+      await loadListings()
+    } catch (err) {
+      toast.add({
+        title: "Removal failed",
+        description: err instanceof Error ? err.message : "Failed to remove listing.",
+        type: "error",
+      })
+      setRemoveTarget(null)
+      setRemoveReason("")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -260,7 +320,7 @@ export function AdminListingsManager() {
         <div>
           <h1
             className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-            style={{ fontFamily: "var(--font-admin-heading)" }}
+           
           >
             Listing Management
           </h1>
@@ -281,15 +341,7 @@ export function AdminListingsManager() {
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value
             const badgeCount =
-              tab.value === ""
-                ? counts.total
-                : tab.value === "pending"
-                  ? counts.pending
-                  : tab.value === "active"
-                    ? counts.active
-                    : tab.value === "rejected"
-                      ? counts.rejected
-                      : counts.sold
+              tab.value === "" ? counts.total : counts[tab.value]
             return (
               <button
                 key={tab.label}
@@ -397,6 +449,24 @@ export function AdminListingsManager() {
             <option value="all">All Dates</option>
             <option value="7d">Last 7 Days</option>
             <option value="30d">Last 30 Days</option>
+          </select>
+
+          <select
+            value={sortOrder}
+            onChange={(e) => {
+              setSortOrder(e.target.value as AdminListingSort)
+              setPage(1)
+            }}
+            aria-label="Sort listings"
+            className={cn(
+              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal",
+              focusRing,
+            )}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="price_asc">Price: low to high</option>
+            <option value="price_desc">Price: high to low</option>
           </select>
         </div>
       </section>
@@ -517,6 +587,46 @@ export function AdminListingsManager() {
                                 </button>
                               </div>
                             )}
+                            {item.status === "active" && (
+                              <AlertDialog>
+                                <AlertDialogTrigger
+                                  render={
+                                    <button
+                                      type="button"
+                                      onClick={() => setRemoveTarget(item)}
+                                      className={cn(
+                                        "inline-flex h-7 items-center rounded-md border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100",
+                                        focusRing,
+                                      )}
+                                    >
+                                      <Trash2 className="size-3" aria-hidden="true" />
+                                      Remove
+                                    </button>
+                                  }
+                                >
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Remove this active listing?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        <strong>{item.title}</strong> will be soft-removed (status → removed)
+                                        and hidden from public browse. Historical orders, payments, and
+                                        reviews are preserved. This cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => void handleConfirmRemove()}
+                                        disabled={submitting}
+                                        className="bg-red-700 text-white hover:bg-red-800 disabled:opacity-50"
+                                      >
+                                        {submitting ? "Removing..." : "Confirm Remove"}
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialogTrigger>
+                              </AlertDialog>
+                            )}
                             <button
                               type="button"
                               onClick={() => setDetailListing(item)}
@@ -604,6 +714,46 @@ export function AdminListingsManager() {
                           </button>
                         </>
                       )}
+                      {item.status === "active" && (
+                        <AlertDialog>
+                          <AlertDialogTrigger
+                            render={
+                              <button
+                                type="button"
+                                onClick={() => setRemoveTarget(item)}
+                                className={cn(
+                                  "h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700",
+                                  focusRing,
+                                )}
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                                Remove
+                              </button>
+                            }
+                          >
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Remove this active listing?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  <strong>{item.title}</strong> will be soft-removed (status → removed)
+                                  and hidden from public browse. Historical orders, payments, and
+                                  reviews are preserved. This cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => void handleConfirmRemove()}
+                                  disabled={submitting}
+                                  className="bg-red-700 text-white hover:bg-red-800 disabled:opacity-50"
+                                >
+                                  {submitting ? "Removing..." : "Confirm Remove"}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialogTrigger>
+                        </AlertDialog>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDetailListing(item)}
@@ -672,7 +822,7 @@ export function AdminListingsManager() {
                   <h2
                     id="listing-detail-title"
                     className="text-lg font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     {detailListing.title}
                   </h2>
@@ -808,7 +958,7 @@ export function AdminListingsManager() {
             <h3
               id="approve-listing-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Approve Listing?
             </h3>
@@ -855,7 +1005,7 @@ export function AdminListingsManager() {
             <h3
               id="reject-listing-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Reject Listing
             </h3>

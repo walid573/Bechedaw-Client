@@ -1,32 +1,39 @@
 import type { HowItWorksStep } from "@/lib/types"
 
-/** Static content for the "How It Works" section. */
+/**
+ * Static content for the "How It Works" section — the platform's four
+ * transactional steps, from account creation to receiving and reviewing.
+ */
 export const howItWorksSteps: HowItWorksStep[] = [
   {
     number: "01",
-    label: "Discover",
-    title: "Find something you love.",
+    label: "Get Started",
+    title: "Create your account.",
     description:
-      "Explore interesting pre-loved finds across different categories and discover products that match your style and budget.",
-    image: "/how-discover.jpg",
-    imageAlt: "Woman smiling while browsing listings on a laptop in a sunlit room",
+      "Register as a buyer or seller and set up your Bechedaw profile in minutes.",
+    icon: "userRound",
   },
   {
     number: "02",
-    label: "Connect & Buy",
-    title: "Make it yours.",
+    label: "List or Browse",
+    title: "List or browse products.",
     description:
-      "Choose your favorite find and complete your purchase through the marketplace.",
-    image: "/how-connect.jpg",
-    imageAlt: "Hands holding a phone over a wooden table with a camera and clothes",
+      "Sellers list pre-owned products, while buyers discover available products nearby.",
+    icon: "packageSearch",
   },
   {
     number: "03",
-    label: "Give It A New Life",
-    title: "Pass it on.",
+    label: "Buy Safely",
+    title: "Secure transaction.",
+    description: "Pay securely through Stripe Checkout.",
+    icon: "shieldCheck",
+  },
+  {
+    number: "04",
+    label: "Get It & Rate It",
+    title: "Receive & review.",
     description:
-      "Enjoy your new find or list something you no longer need so someone else can love it.",
-    image: "/how-passon.jpg",
-    imageAlt: "Woman packing pre-loved shoes and books into a box",
+      "Receive your purchased product and leave a review about your experience.",
+    icon: "packageCheck",
   },
 ]

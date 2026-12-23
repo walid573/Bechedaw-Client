@@ -17,6 +17,7 @@ const BACKEND_FALLBACK = "http://localhost:5000"
 
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
+  "expect",
   "keep-alive",
   "proxy-authenticate",
   "proxy-authorization",

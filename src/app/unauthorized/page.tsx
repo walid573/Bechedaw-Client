@@ -5,13 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Home, LayoutDashboard, ShieldAlert } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { brandActionClass, brandOutlineActionClass } from "@/components/ui/button"
 import { DASHBOARD_HOME } from "@/lib/navigation"
-
-const primaryActionClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-burgundy px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(112,45,60,0.9)] transition-colors duration-150 hover:bg-burgundy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
-
-const secondaryActionClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-burgundy/15 bg-white px-5 text-sm font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/35 hover:bg-warm-ivory hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
 
 /**
  * Dedicated "you do not have permission" page.
@@ -51,17 +46,17 @@ export default function UnauthorizedPage() {
         ) : (
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             {dashboardHome ? (
-              <Link href={dashboardHome} className={primaryActionClass}>
+              <Link href={dashboardHome} className={brandActionClass}>
                 <LayoutDashboard className="size-4" aria-hidden="true" />
                 Go to my dashboard
               </Link>
             ) : (
-              <Link href="/signin" className={primaryActionClass}>
+              <Link href="/signin" className={brandActionClass}>
                 <ArrowLeft className="size-4 rotate-180" aria-hidden="true" />
                 Sign in
               </Link>
             )}
-            <Link href="/" className={secondaryActionClass}>
+            <Link href="/" className={brandOutlineActionClass}>
               <Home className="size-4" aria-hidden="true" />
               Back to homepage
             </Link>

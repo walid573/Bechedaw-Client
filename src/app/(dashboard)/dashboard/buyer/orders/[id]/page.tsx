@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CreditCard,
+  Download,
   ExternalLink,
   Loader2,
   PackageCheck,
@@ -33,6 +34,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { cancelBuyerOrder, confirmDelivery } from "@/lib/api/buyer"
 import { getOrderById, type OrderDetail } from "@/lib/api/orders"
+import { downloadOrderReceipt } from "@/lib/api/orders"
 import { formatPrice } from "@/lib/data/listings"
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -360,10 +362,21 @@ export default function BuyerOrderDetailsPage() {
                 </div>
               </dl>
 
+              {order.paymentStatus === "paid" && (
+                <button
+                  type="button"
+                  onClick={() => void downloadOrderReceipt(order.id)}
+                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-charcoal/10 bg-white px-4 py-2.5 text-sm font-semibold text-charcoal transition-colors hover:bg-charcoal/5"
+                >
+                  <Download className="size-4" aria-hidden="true" />
+                  Download Receipt
+                </button>
+              )}
+
               {order.status === "pending" && order.paymentStatus === "paid" && (
                 <p
                   role="status"
-                  className="mt-6 rounded-xl border border-burgundy/15 bg-[#fdf8f7] px-4 py-3 text-xs leading-5 text-charcoal/70"
+                  className="mt-4 rounded-xl border border-burgundy/15 bg-[#fdf8f7] px-4 py-3 text-xs leading-5 text-charcoal/70"
                 >
                   Payment received — waiting for the seller to confirm your order.
                   You&apos;ll be notified once it&apos;s confirmed and shipped.

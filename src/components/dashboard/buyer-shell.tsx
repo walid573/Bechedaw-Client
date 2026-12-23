@@ -18,7 +18,9 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { NotificationBell } from "@/components/notification-bell"
 import { UserAvatar } from "@/components/user-avatar"
+import { DASHBOARD_HOME } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 interface BuyerNavItem {
@@ -94,20 +96,23 @@ function BuyerSidebarContent({
                 </p>
               </div>
             </div>
-            {onClose && (
-              <button
-                type="button"
-                autoFocus
-                onClick={onClose}
-                aria-label="Close buyer navigation"
-                className={cn(
-                  "-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors hover:bg-warm-ivory hover:text-burgundy",
-                  focusRing,
-                )}
-              >
-                <X className="size-5" aria-hidden="true" />
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              <NotificationBell />
+              {onClose && (
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={onClose}
+                  aria-label="Close buyer navigation"
+                  className={cn(
+                    "-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors hover:bg-warm-ivory hover:text-burgundy",
+                    focusRing,
+                  )}
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
           <Link
@@ -208,6 +213,8 @@ export function BuyerShell({
   cityLabel?: string
 }) {
   const pathname = usePathname()
+  const { user } = useAuth()
+  const displayName = user?.name ?? "Buyer"
   const [drawerOpen, setDrawerOpen] = React.useState(false)
 
   return (
@@ -256,16 +263,33 @@ export function BuyerShell({
             </button>
             <span className="text-sm font-bold text-charcoal">Buyer Hub</span>
           </div>
-          <Link
-            href="/browse"
-            className="text-xs font-semibold text-burgundy hover:underline"
-          >
-            Explore Listings
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={DASHBOARD_HOME.user}
+              aria-label="My buyer dashboard"
+              className={cn("shrink-0 rounded-full", focusRing)}
+            >
+              <UserAvatar
+                image={user?.image}
+                name={displayName}
+                alt={displayName}
+                sizes="32px"
+                className="size-8 border border-charcoal/10"
+                fallbackClassName="bg-peach/25 text-xs font-bold"
+              />
+            </Link>
+            <NotificationBell />
+            <Link
+              href="/browse"
+              className="text-xs font-semibold text-burgundy hover:underline"
+            >
+              Explore Listings
+            </Link>
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
     </div>

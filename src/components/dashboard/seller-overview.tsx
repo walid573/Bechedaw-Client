@@ -6,6 +6,8 @@ import {
   Clock3,
   Package,
   Plus,
+  ShoppingBag,
+  Truck,
   type LucideIcon,
 } from "lucide-react"
 import type { SellerDashboardData, SellerKpiIcon } from "@/lib/api/seller"
@@ -22,6 +24,9 @@ const KPI_META: Record<SellerKpiIcon, { icon: LucideIcon; tone: string }> = {
     tone: "border border-burgundy/10 bg-warm-ivory text-charcoal/65",
   },
   sold: { icon: BadgeCheck, tone: "bg-charcoal text-warm-ivory" },
+  orders: { icon: ShoppingBag, tone: "bg-burgundy/10 text-burgundy" },
+  revenue: { icon: BadgeCheck, tone: "bg-peach/40 text-burgundy" },
+  shipments: { icon: Truck, tone: "bg-burgundy/10 text-burgundy" },
 }
 
 const cardClass = "rounded-2xl border border-burgundy/10 bg-white p-5 sm:p-6"

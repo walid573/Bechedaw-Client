@@ -1,14 +1,17 @@
 "use client"
 
 import * as React from "react"
+import { AdminCategoryToggle, AdminCategoryQuickToggle } from "./admin-category-toggle"
 import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   FolderPlus,
   Link2,
-  Pencil,
   Package,
+  Pencil,
   RefreshCw,
   Search,
   SearchX,
@@ -16,12 +19,14 @@ import {
   Trash2,
   X,
 } from "lucide-react"
+import Image from "next/image"
 import { toast } from "@/components/ui/toast"
 import {
   createAdminCategory,
   deleteAdminCategory,
   fetchAdminCategories,
   updateAdminCategory,
+  uploadCategoryImage,
   type AdminCategoriesCounts,
   type AdminCategoryItem,
 } from "@/lib/api/admin"
@@ -61,6 +66,8 @@ interface CategoryFormState {
   name: string
   slug: string
   description: string
+  image: string | null
+  isActive: boolean
   /** Original slug, so the UI can warn only when it actually changes. */
   originalSlug: string
 }
@@ -70,6 +77,8 @@ const EMPTY_FORM: CategoryFormState = {
   name: "",
   slug: "",
   description: "",
+  image: null,
+  isActive: true,
   originalSlug: "",
 }
 
@@ -82,6 +91,8 @@ export function AdminCategoriesManager() {
     total: 0,
     deletable: 0,
     inUse: 0,
+    active: 0,
+    inactive: 0,
   })
   const [totalPages, setTotalPages] = React.useState(1)
   const [page, setPage] = React.useState(1)
@@ -174,9 +185,51 @@ export function AdminCategoriesManager() {
       name: category.name,
       slug: category.slug,
       description: category.description ?? "",
+      image: category.image ?? null,
+      isActive: category.isActive ?? true,
       originalSlug: category.slug,
     })
   }
+
+  // Quick toggle state for inline UI updates
+  const [togglingCategory, setTogglingCategory] = React.useState<string | null>(null)
+
+  async function handleQuickToggle(category: AdminCategoryItem, targetActive: boolean) {
+    if (togglingCategory) return // Prevent duplicate requests
+    setTogglingCategory(category.id)
+    try {
+      const result = await quickToggleCategory(category.id, targetActive)
+      if (result.success) {
+        // Update local state immediately for better UX
+        setCategories((prev) =>
+          prev.map((c) =>
+            c.id === category.id
+              ? { ...c, isActive: targetActive, updatedAt: result.data.updatedAt }
+              : c
+          )
+        )
+        // Update counts immediately
+        setCounts((prev) => ({
+          ...prev,
+          active: targetActive ? prev.active + 1 : prev.active - 1,
+          inactive: targetActive ? prev.inactive - 1 : prev.inactive + 1,
+        }))
+        toast.add({
+          title: targetActive ? "Category activated" : "Category deactivated",
+          description: `"${category.name}" is now ${targetActive ? "visible" : "hidden"} in the seller form and public browse.`,
+          type: "success",
+        })
+      } else {
+        throw new Error(result.message)
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to toggle category."
+      toast.add({ title: "Toggle failed", description: message, type: "error" })
+    } finally {
+      setTogglingCategory(null)
+    }
+  }
+
 
   function closeForm() {
     if (saving) return
@@ -215,11 +268,13 @@ export function AdminCategoriesManager() {
     setSaving(true)
     setFormError(null)
     try {
-      const payload: { name: string; slug?: string; description?: string } = {
+      const payload: { name: string; slug?: string; description?: string; image?: string | null; isActive?: boolean } = {
         name: form.name.trim(),
       }
       if (form.slug.trim()) payload.slug = form.slug.trim().toLowerCase()
       if (form.description.trim()) payload.description = form.description.trim()
+      if (form.image !== undefined) payload.image = form.image
+      if (form.isActive !== undefined) payload.isActive = form.isActive
 
       if (form.id === null) {
         const created = await createAdminCategory(payload)
@@ -283,7 +338,7 @@ export function AdminCategoriesManager() {
         <div>
           <h1
             className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-            style={{ fontFamily: "var(--font-admin-heading)" }}
+           
           >
             Categories
           </h1>
@@ -306,7 +361,7 @@ export function AdminCategoriesManager() {
       </header>
 
       {/* Stat chips */}
-      <section aria-label="Category overview" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section aria-label="Category overview" className="grid grid-cols-1 gap-4 sm:grid-cols-5">
         {[
           { label: "Total categories", value: counts.total, hint: "Across the marketplace" },
           {
@@ -315,6 +370,8 @@ export function AdminCategoriesManager() {
             hint: "No listings or sub-categories",
           },
           { label: "In use", value: counts.inUse, hint: "Referenced and protected" },
+          { label: "Active", value: counts.active ?? 0, hint: "Visible in browse & listings" },
+          { label: "Inactive", value: counts.inactive ?? 0, hint: "Hidden from public" },
         ].map((chip) => (
           <div
             key={chip.label}
@@ -323,7 +380,7 @@ export function AdminCategoriesManager() {
             <p className="text-xs font-medium text-[#8B8585]">{chip.label}</p>
             <p
               className="mt-1 text-2xl font-bold tabular-nums text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {chip.value.toLocaleString("en-US")}
             </p>
@@ -472,6 +529,12 @@ export function AdminCategoriesManager() {
                       Slug
                     </th>
                     <th scope="col" className="px-5 py-3 font-semibold">
+                      Image
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Active
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-semibold">
                       Listings
                     </th>
                     <th scope="col" className="px-5 py-3 font-semibold">
@@ -507,22 +570,43 @@ export function AdminCategoriesManager() {
                           </code>
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-charcoal">
-                            <Package className="size-3.5 text-[#8B8585]" aria-hidden="true" />
-                            {category.listingCount.toLocaleString("en-US")}
-                          </span>
+                          {category.image ? (
+                            <Image
+                              src={category.image}
+                              alt=""
+                              width={40}
+                              height={40}
+                              className="rounded-lg object-cover border border-[#E8DCD7]"
+                            />
+                          ) : (
+                            <span className="text-xs text-[#8B8585]">—</span>
+                          )}
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-charcoal">
-                            <Link2 className="size-3.5 text-[#8B8585]" aria-hidden="true" />
-                            {category.childCategoryCount.toLocaleString("en-US")}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-[#8B8585]">
-                          {formatDate(category.createdAt)}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center gap-2">
+                            <AdminCategoryQuickToggle
+                              category={{
+                                id: category.id,
+                                name: category.name,
+                                isActive: category.isActive ?? true,
+                              }}
+                              onSuccess={(newActive) => {
+                                // Update local state immediately
+                                setCategories((prev) =>
+                                  prev.map((c) => (c.id === category.id ? { ...c, isActive: newActive } : c))
+                                )
+                                // Update counts immediately
+                                setCounts((prev) => ({
+                                  ...prev,
+                                  active: newActive ? prev.active + 1 : prev.active - 1,
+                                  inactive: newActive ? prev.inactive - 1 : prev.inactive + 1,
+                                }))
+                              }}
+                              onError={(message) => {
+                                // Refresh if needed
+                                void reload()
+                              }}
+                            />
                             <button
                               type="button"
                               onClick={() => openEdit(category)}
@@ -607,7 +691,7 @@ export function AdminCategoriesManager() {
             <h3
               id="category-form-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {form.id === null ? "New Category" : "Edit Category"}
             </h3>
@@ -675,6 +759,69 @@ export function AdminCategoriesManager() {
                 </p>
               </div>
 
+              <div>
+                <label htmlFor="category-image" className="mb-1 block text-xs font-semibold text-charcoal">
+                  Category Image
+                </label>
+                <div className="relative">
+                  <input
+                    id="category-image"
+                    type="file"
+                    accept="image/*"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0]
+                      if (!file) return
+                      if (file.size > 2 * 1024 * 1024) {
+                        setFormError("Image must be 2MB or smaller.")
+                        return
+                      }
+                      setFormError(null)
+                      try {
+                        const uploaded = await uploadCategoryImage(file)
+                        setForm({ ...form, image: uploaded.url })
+                      } catch (err) {
+                        const message = err instanceof Error ? err.message : "Image upload failed."
+                        setFormError(message)
+                      }
+                    }}
+                    className={cn(fieldClass, "cursor-pointer")}
+                  />
+                  {form.image && (
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                      <Image
+                        src={form.image}
+                        alt=""
+                        width={40}
+                        height={40}
+                        className="rounded-lg object-cover border border-[#E8DCD7]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, image: null })}
+                        className="rounded text-xs text-charcoal/55 hover:text-burgundy"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-[#8B8585]">
+                  Optional — displayed in browse filters and admin tables.
+                </p>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-charcoal cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(event) => setForm({ ...form, isActive: event.target.checked })}
+                    className="size-4 rounded border-[#E8DCD7] text-burgundy focus:ring-burgundy"
+                  />
+                  Active — visible in seller listing form and public browse
+                </label>
+              </div>
+
               {formError && (
                 <div role="alert" className="rounded-lg bg-[#fff2ee] px-3 py-2">
                   <p className="text-xs text-burgundy">{formError}</p>
@@ -718,7 +865,7 @@ export function AdminCategoriesManager() {
             <h3
               id="delete-category-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Delete Category
             </h3>

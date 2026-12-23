@@ -118,10 +118,24 @@ export async function updateSellerProfile(
 /* KPIs                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export type SellerKpiIcon = "listings" | "active" | "pending" | "sold"
+export type SellerKpiIcon =
+  | "listings"
+  | "active"
+  | "pending"
+  | "sold"
+  | "orders"
+  | "revenue"
+  | "shipments"
 
 export interface SellerKpi {
-  id: "total" | "active" | "pending" | "sold"
+  id:
+    | "total"
+    | "active"
+    | "pending"
+    | "sold"
+    | "ordersReceived"
+    | "salesRevenue"
+    | "pendingShipments"
   label: string
   value: number
   icon: SellerKpiIcon
@@ -183,6 +197,7 @@ export const SELLER_LISTING_STATUSES = [
   "pending",
   "sold",
   "rejected",
+  "removed",
 ] as const
 
 export type SellerListingStatus = (typeof SELLER_LISTING_STATUSES)[number]
@@ -224,6 +239,8 @@ export interface SellerListing {
   image: string
   imageAlt: string
   location: string | null
+  /** Server-recorded public detail-page views. */
+  views?: number
   /** ISO-8601 timestamp. */
   createdAt: string
   /** Present when an admin rejected the listing. */
@@ -441,6 +458,8 @@ export interface SellerListingDetail {
   currency: "BDT"
   condition: SellerListingCondition
   status: SellerListingStatus
+  /** True while a confirmed/shipped order locks critical fields (see edit form). */
+  hasInProgressOrders?: boolean
   images: string[]
   location: string | null
   /** MongoDB ObjectId of the listing category. */
@@ -488,6 +507,50 @@ export async function updateSellerListing(
     body:
       body ??
       { success: false, message: "Request failed.", error: { code: "UNKNOWN_ERROR" } },
+  }
+}
+
+/**
+ * Deletes a seller-owned listing through `DELETE /api/seller/listings/:id`,
+ * which proxies to the backend owner-only `DELETE /api/v1/listings/:id`.
+ * The backend 409s listings referenced by orders/payments/reviews; the
+ * message is surfaced verbatim so sellers understand why.
+ */
+export async function deleteSellerListing(
+  listingId: string,
+): Promise<{ status: number; body: ApiResponse<unknown> }> {
+  try {
+    const res = await fetch(`/api/seller/listings/${encodeURIComponent(listingId)}`, {
+      method: "DELETE",
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    })
+    if (res.status === 204) {
+      return {
+        status: 204,
+        body: { success: true, message: "Listing deleted", data: undefined },
+      }
+    }
+    const body = (await res.json().catch(() => null)) as ApiResponse<unknown> | null
+    return {
+      status: res.status,
+      body:
+        body ??
+        ({
+          success: false,
+          message: "Request failed.",
+          error: { code: "UNKNOWN_ERROR" },
+        } as ApiResponse<unknown>),
+    }
+  } catch {
+    return {
+      status: 0,
+      body: {
+        success: false,
+        message: "Network error while deleting the listing. Please try again.",
+        error: { code: "NETWORK_ERROR" },
+      },
+    }
   }
 }
 

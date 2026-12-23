@@ -28,6 +28,15 @@ const CATEGORY_IMAGES: Record<string, string> = {
   "sports-outdoors": "/category-sports.jpg",
   "kids-baby": "/category-kids-baby.svg",
   "gaming-entertainment": "/category-gaming-entertainment.svg",
+  "mobile-phones-tablets": "/category-mobile-phones-tablets.jpg",
+  "computers-accessories": "/category-computers-accessories.jpg",
+  "home-appliances": "/category-home-appliances.jpg",
+  "furniture": "/category-furniture.jpg",
+  "beauty-personal-care": "/category-beauty-personal-care.jpg",
+  "toys-games": "/category-toys-games.jpg",
+  "musical-instruments": "/category-musical-instruments.jpg",
+  "pets-pet-supplies": "/category-pets-pet-supplies.jpg",
+  "tools-hardware": "/category-tools-hardware.jpg",
 }
 
 const PLACEHOLDER_IMAGE = "/category-placeholder.svg"

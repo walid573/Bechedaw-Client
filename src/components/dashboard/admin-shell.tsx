@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Inter, Plus_Jakarta_Sans } from "next/font/google"
 import { usePathname, useRouter } from "next/navigation"
 import {
   Banknote,
@@ -22,20 +21,10 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { NotificationBell } from "@/components/notification-bell"
 import { UserAvatar } from "@/components/user-avatar"
+import { DASHBOARD_HOME } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-admin-heading",
-})
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-admin-body",
-})
 
 interface AdminNavItem {
   label: string
@@ -100,10 +89,7 @@ function AdminSidebarContent({
             <div className="flex items-center gap-2.5">
               <Logo showWordmark={false} />
               <div>
-                <p
-                  className="text-[15px] font-bold leading-tight text-charcoal"
-                  style={{ fontFamily: "var(--font-admin-heading)" }}
-                >
+                <p className="text-[15px] font-bold leading-tight text-charcoal">
                   Bechedaw
                 </p>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8B8585]">
@@ -111,20 +97,23 @@ function AdminSidebarContent({
                 </p>
               </div>
             </div>
-            {onClose && (
-              <button
-                type="button"
-                autoFocus
-                onClick={onClose}
-                aria-label="Close admin navigation"
-                className={cn(
-                  "-mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors hover:bg-warm-ivory hover:text-burgundy",
-                  focusRing,
-                )}
-              >
-                <X className="size-5" aria-hidden="true" />
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              <NotificationBell />
+              {onClose && (
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={onClose}
+                  aria-label="Close admin navigation"
+                  className={cn(
+                    "-mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors hover:bg-warm-ivory hover:text-burgundy",
+                    focusRing,
+                  )}
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -216,17 +205,12 @@ function AdminSidebarContent({
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const { user } = useAuth()
+  const displayName = user?.name ?? "Bechedaw Admin"
   const [drawerOpen, setDrawerOpen] = React.useState(false)
 
   return (
-    <div
-      className={cn(
-        plusJakarta.variable,
-        inter.variable,
-        "flex min-h-svh bg-warm-ivory text-charcoal",
-      )}
-      style={{ fontFamily: "var(--font-admin-body), system-ui, sans-serif" }}
-    >
+    <div className="flex min-h-svh bg-warm-ivory text-charcoal">
       {/* Desktop Fixed 250px Sidebar */}
       <aside className="hidden w-[250px] shrink-0 border-r border-charcoal/10 bg-white lg:block">
         <div className="sticky top-0 h-svh overflow-y-auto">
@@ -267,19 +251,33 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <span
-              className="text-sm font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
-            >
+            <span className="text-sm font-bold text-charcoal">
               Admin Panel
             </span>
           </div>
-          <Link
-            href="/"
-            className="text-xs font-semibold text-burgundy hover:underline"
-          >
-            Marketplace
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={DASHBOARD_HOME.admin}
+              aria-label="My admin dashboard"
+              className={cn("shrink-0 rounded-full", focusRing)}
+            >
+              <UserAvatar
+                image={user?.image}
+                name={displayName}
+                alt={displayName}
+                sizes="32px"
+                className="size-8 border border-charcoal/10"
+                fallbackClassName="bg-warm-ivory text-xs font-bold"
+              />
+            </Link>
+            <NotificationBell />
+            <Link
+              href="/"
+              className="text-xs font-semibold text-burgundy hover:underline"
+            >
+              Marketplace
+            </Link>
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">

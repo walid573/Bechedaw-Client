@@ -40,11 +40,10 @@ export const footerColumns: FooterColumn[] = [
   },
 ]
 
-/** Footer social media links. */
+/** Footer social media links. (X lives in footer.tsx with the official X logo.) */
 export const footerSocial: FooterSocial[] = [
   { label: "Facebook", href: "https://facebook.com/bechedaw", icon: "facebook" },
   { label: "Instagram", href: "https://instagram.com/bechedaw", icon: "instagram" },
-  { label: "Twitter", href: "https://twitter.com/bechedaw", icon: "twitter" },
   { label: "LinkedIn", href: "https://linkedin.com/company/bechedaw", icon: "linkedin" },
 ]
 

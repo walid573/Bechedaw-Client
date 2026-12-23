@@ -10,6 +10,29 @@
   --color-background: var(--color-warm-ivory);
   --color-foreground: var(--color-charcoal);
 
+  /* shadcn-style semantic tokens mapped onto the Bechedaw palette.
+     The ui/ component kit (alert-dialog, dialog, toast, avatar, dropdown, …)
+     styles surfaces with these tokens; without them utilities such as
+     bg-popover / bg-muted are never generated and those surfaces render
+     transparent over the page. */
+  --color-card: #ffffff;
+  --color-card-foreground: var(--color-charcoal);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-charcoal);
+  --color-primary: var(--color-burgundy);
+  --color-primary-foreground: #fff4ef;
+  --color-secondary: var(--color-peach);
+  --color-secondary-foreground: var(--color-charcoal);
+  --color-muted: #f9ece6;
+  --color-muted-foreground: color-mix(in srgb, var(--color-charcoal) 60%, transparent);
+  --color-accent: var(--color-warm-ivory);
+  --color-accent-foreground: var(--color-charcoal);
+  --color-destructive: #b3261e;
+  --color-destructive-foreground: #ffffff;
+  --color-border: color-mix(in srgb, var(--color-burgundy) 15%, transparent);
+  --color-input: color-mix(in srgb, var(--color-burgundy) 15%, transparent);
+  --color-ring: var(--color-burgundy);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

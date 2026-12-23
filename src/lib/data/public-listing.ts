@@ -318,3 +318,33 @@ export async function getPublicListings(limit = 24): Promise<Listing[]> {
     return []
   }
 }
+
+/**
+ * Fetches featured active marketplace listings from `GET /api/v1/listings?featured=true`.
+ * Returns an empty array if the backend is unavailable so callers can
+ * fall back safely.
+ */
+export async function getFeaturedListings(limit = 8): Promise<Listing[]> {
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/v1/listings?featured=true&limit=${encodeURIComponent(String(limit))}`,
+      {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      },
+    )
+    if (!res.ok) return []
+
+    const payload = (await res.json()) as { success?: unknown; data?: unknown }
+    if (payload.success !== true || !Array.isArray(payload.data)) {
+      return []
+    }
+
+    return payload.data
+      .map((item) => normalizePublicListing(item as PublicListingRecord))
+      .filter((item): item is Listing => item !== null)
+  } catch {
+    return []
+  }
+}

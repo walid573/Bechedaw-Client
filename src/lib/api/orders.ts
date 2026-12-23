@@ -67,6 +67,23 @@ export interface OrderDetail {
   seller: OrderPartySummary
 }
 
+/** Receipt payload from `GET /api/v1/orders/:id/receipt` (owning buyer, paid only). */
+export interface OrderReceipt {
+  brand: string
+  orderId: string
+  orderNumber: string
+  paymentReference: string | null
+  purchaseDate: string | null
+  productTitle: string
+  productPrice: number
+  totalPaid: number
+  currency: string
+  buyerName: string
+  sellerName: string
+  paymentStatus: PaymentStatus
+  orderStatus: OrderStatus
+}
+
 export interface CheckoutSessionResult {
   paymentId: string
   sessionId: string
@@ -165,6 +182,130 @@ export async function getOrderById(
       body: {
         success: false,
         message: "Network error while loading order details. Please try again.",
+        error: { code: "NETWORK_ERROR" },
+      },
+    }
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+}
+
+function formatReceiptDate(iso: string | null): string {
+  if (!iso) return "—"
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }) + " UTC"
+}
+
+function formatReceiptAmount(amount: number, currency: string): string {
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  })
+    .format(amount)
+    .replace(currency, "৳")
+}
+
+/**
+ * Builds a clean, printable HTML receipt from server-provided data only and
+ * downloads it as a `.html` file (printable / save-as-PDF from any browser).
+ * Every interpolated value is escaped; nothing is invented client-side.
+ */
+export function buildReceiptHtml(receipt: OrderReceipt): string {
+  const rows: Array<[string, string]> = [
+    ["Receipt / Order number", receipt.orderNumber],
+    ["Payment reference", receipt.paymentReference ?? "—"],
+    ["Purchase date", formatReceiptDate(receipt.purchaseDate)],
+    ["Product", receipt.productTitle],
+    ["Product price", formatReceiptAmount(receipt.productPrice, receipt.currency)],
+    ["Total paid", formatReceiptAmount(receipt.totalPaid, receipt.currency)],
+    ["Buyer", receipt.buyerName],
+    ["Seller", receipt.sellerName],
+    ["Payment status", receipt.paymentStatus],
+    ["Order status", receipt.orderStatus],
+  ]
+  const bodyRows = rows
+    .map(
+      ([label, value]) =>
+        `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`,
+    )
+    .join("")
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Receipt ${escapeHtml(receipt.orderNumber)} — ${escapeHtml(receipt.brand)}</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; color: #292326; margin: 40px auto; max-width: 640px; padding: 0 20px; }
+  h1 { color: #702d3c; font-size: 28px; margin: 0 0 4px; }
+  .brand-sub { color: #8b8585; font-size: 13px; margin: 0 0 24px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 10px 8px; border-bottom: 1px solid #efe2dc; vertical-align: top; }
+  td:first-child { color: #8b8585; width: 38%; }
+  td:last-child { font-weight: 600; text-align: right; }
+  .footer { margin-top: 28px; color: #8b8585; font-size: 12px; line-height: 1.6; }
+  @media print { body { margin: 0 auto; } }
+</style>
+</head>
+<body>
+  <h1>${escapeHtml(receipt.brand)}</h1>
+  <p class="brand-sub">Payment receipt — thank you for your purchase.</p>
+  <table>${bodyRows}</table>
+  <p class="footer">This receipt was generated from your Bechedaw order record. Please keep it for reference; payment was processed securely via Stripe.</p>
+</body>
+</html>`
+}
+
+/**
+ * Downloads the receipt for a paid order owned by the signed-in buyer.
+ * Returns a client result so callers can surface the backend message
+ * (e.g. unpaid orders) via toast instead of failing silently.
+ */
+export async function downloadOrderReceipt(
+  orderId: string,
+): Promise<ClientApiResult<OrderReceipt>> {
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    })
+    const result = await parseApiResult<OrderReceipt>(res)
+    if (result.body.success && result.body.data && typeof document !== "undefined") {
+      const html = buildReceiptHtml(result.body.data)
+      const blob = new Blob([html], { type: "text/html" })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `bechedaw-receipt-${result.body.data.orderNumber}.html`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    }
+    return result
+  } catch {
+    return {
+      status: 0,
+      body: {
+        success: false,
+        message: "Network error while loading your receipt. Please try again.",
         error: { code: "NETWORK_ERROR" },
       },
     }

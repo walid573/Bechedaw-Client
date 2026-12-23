@@ -367,7 +367,7 @@ export function AdminProfileSettings() {
         </nav>
         <h1
           className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px] sm:leading-tight"
-          style={{ fontFamily: "var(--font-admin-heading)" }}
+         
         >
           Profile Settings
         </h1>
@@ -437,7 +437,7 @@ export function AdminProfileSettings() {
               <div className="min-w-0">
                 <h2
                   className="truncate text-lg font-bold tracking-tight text-charcoal"
-                  style={{ fontFamily: "var(--font-admin-heading)" }}
+                 
                 >
                   {profile?.name || "Bechedaw Admin"}
                 </h2>

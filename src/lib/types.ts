@@ -44,6 +44,8 @@ export interface Listing {
   sellerImage?: string
   /** Backend category slug for browse links (absent on demo listings). */
   categorySlug?: string
+  /** Admin-featured flag from the backend (homepage Featured section). */
+  isFeatured?: boolean
 }
 
 export interface Category {
@@ -60,15 +62,19 @@ export interface HowItWorksStep {
   label: string
   title: string
   description: string
-  image: string
-  imageAlt: string
+  icon: "userRound" | "packageSearch" | "shieldCheck" | "packageCheck"
 }
 
 export interface WhyFeature {
   number: string
   title: string
   description: string
-  icon: "tag" | "compass" | "recycle" | "mapPin"
+  icon:
+    | "shieldCheck"
+    | "badgeCheck"
+    | "creditCard"
+    | "star"
+    | "sparkles"
 }
 
 export interface FooterColumn {
@@ -103,6 +109,9 @@ export type NotificationType =
   | "refund_completed"
   | "order_refunded"
   | "review_moderated"
+  | "listing_removed"
+  | "seller_suspended"
+  | "seller_restored"
 
 export interface Notification {
   id: string

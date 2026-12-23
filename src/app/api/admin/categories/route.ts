@@ -2,7 +2,10 @@ import { NextResponse } from "next/server"
 import { backendRequest } from "@/lib/api/server"
 
 const LIST_PARAMS = ["search", "sort", "page", "limit"] as const
-const CREATE_FIELDS = ["name", "description", "slug"] as const
+// `image` (uploaded Cloudinary URL) and `isActive` (public visibility toggle)
+// are part of the backend create contract; dropping them silently reverted the
+// admin's choices to backend defaults.
+const CREATE_FIELDS = ["name", "description", "slug", "image", "isActive"] as const
 
 /**
  * Proxies the admin category list (`GET /api/v1/admin/categories`) and
@@ -45,6 +48,24 @@ export async function POST(request: Request) {
   const body: Record<string, unknown> = {}
   for (const field of CREATE_FIELDS) {
     if (input[field] !== undefined) body[field] = input[field]
+  }
+  // Type-guard the non-string fields so a malformed value cannot reach the
+  // backend's strict Zod schema as the wrong type.
+  if (body.isActive !== undefined && typeof body.isActive !== "boolean") {
+    return NextResponse.json(
+      { success: false, message: "isActive must be a boolean.", error: { code: "VALIDATION_ERROR" } },
+      { status: 400 },
+    )
+  }
+  if (
+    body.image !== undefined &&
+    body.image !== null &&
+    typeof body.image !== "string"
+  ) {
+    return NextResponse.json(
+      { success: false, message: "image must be a URL string or null.", error: { code: "VALIDATION_ERROR" } },
+      { status: 400 },
+    )
   }
 
   if (typeof body.name !== "string" || !body.name.trim()) {

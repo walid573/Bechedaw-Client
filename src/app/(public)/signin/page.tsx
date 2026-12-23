@@ -14,8 +14,6 @@ import {
   authPrimaryButtonClass,
 } from "@/components/auth-page-shell"
 import {
-  DEMO_ACCOUNTS,
-  DEMO_PASSWORD,
   isValidEmail,
   oauthCallbackErrorMessage,
 } from "@/lib/auth"
@@ -150,9 +148,51 @@ function SignInContent() {
     // until navigation completes.
   }
 
+  // Demo credentials are fetched from a server-only endpoint that is enabled
+  // by the DEMO_LOGIN_ENABLED environment flag; the password is never part of
+  // the client bundle. When the endpoint is disabled (404) the demo panel is
+  // hidden and normal email/password + Google sign-in are unaffected.
+  const [demoAccounts, setDemoAccounts] = React.useState<
+    Array<{ email: string; label: string }>
+  | null>(null)
+  const demoPasswordRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await fetch("/api/demo-accounts", { cache: "no-store" })
+        if (!res.ok) return
+        const data = (await res.json()) as {
+          success?: boolean
+          data?: { accounts?: Array<{ email: string; label: string }>; password?: unknown }
+        }
+        const accounts = data?.data?.accounts
+        const demoPassword = data?.data?.password
+        if (
+          cancelled ||
+          !data?.success ||
+          !Array.isArray(accounts) ||
+          accounts.length === 0 ||
+          typeof demoPassword !== "string" ||
+          demoPassword.length === 0
+        ) {
+          return
+        }
+        demoPasswordRef.current = demoPassword
+        setDemoAccounts(accounts)
+      } catch {
+        // Demo login stays hidden on any fetch failure.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   function fillDemo(demoEmail: string) {
     setEmail(demoEmail)
-    setPassword(DEMO_PASSWORD)
+    setPassword(demoPasswordRef.current ?? "")
     setErrors({})
     setFormError(null)
     setNotice(null)
@@ -321,13 +361,14 @@ function SignInContent() {
         </Link>
       </p>
 
+      {demoAccounts && (
       <div className="mt-6 rounded-2xl bg-warm-ivory/70 p-4">
         <p className="text-sm font-semibold text-charcoal">Try a demo account</p>
         <p className="mt-0.5 text-[13px] leading-5 text-charcoal/60">
-          Password for all three: <span className="font-semibold text-charcoal">{DEMO_PASSWORD}</span>
+          Password for all three: <span className="font-semibold text-charcoal">••••••••••••</span> (filled automatically)
         </p>
         <div className="mt-2 space-y-0.5">
-          {DEMO_ACCOUNTS.map((account) => (
+          {demoAccounts.map((account) => (
             <button
               key={account.email}
               type="button"
@@ -343,6 +384,7 @@ function SignInContent() {
           Demo accounts use the shared backend auth service. You can also create your own account.
         </p>
       </div>
+      )}
     </AuthPageShell>
   )
 }

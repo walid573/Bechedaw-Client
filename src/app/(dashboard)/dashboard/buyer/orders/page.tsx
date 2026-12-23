@@ -210,6 +210,14 @@ export default function BuyerOrdersPage() {
                           {order.orderNumber}
                         </span>
                         <StatusPill status={order.status} />
+                        {order.paymentStatus === "paid" && (
+                          <span
+                            data-testid="payment-paid-pill"
+                            className="inline-flex h-6 items-center justify-center whitespace-nowrap rounded-full bg-burgundy/10 px-2.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-burgundy"
+                          >
+                            Paid
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 truncate text-sm font-bold text-charcoal">
                         {order.listing.title}
@@ -224,7 +232,7 @@ export default function BuyerOrdersPage() {
                     <span className="text-sm font-extrabold text-charcoal">
                       {formatPrice(order.amount, order.currency)}
                     </span>
-                    {order.status === "pending" && (
+                    {order.status === "pending" && order.paymentStatus !== "paid" && (
                       <Link
                         href={`/checkout/${order.id}`}
                         className="inline-flex h-9 items-center justify-center rounded-lg bg-burgundy px-3.5 text-xs font-semibold text-white hover:bg-burgundy/90"

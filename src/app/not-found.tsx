@@ -1,17 +1,12 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft, Compass, Home, SearchX } from "lucide-react"
+import { brandActionClass, brandOutlineActionClass } from "@/components/ui/button"
 
 export const metadata: Metadata = {
   title: "Page not found - Bechedaw",
   description: "The page you are looking for does not exist on Bechedaw.",
 }
-
-const primaryActionClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-burgundy px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(112,45,60,0.9)] transition-colors duration-150 hover:bg-burgundy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
-
-const secondaryActionClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-burgundy/15 bg-white px-5 text-sm font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/35 hover:bg-warm-ivory hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
 
 export default function NotFound() {
   return (
@@ -38,11 +33,11 @@ export default function NotFound() {
         </p>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link href="/" className={primaryActionClass}>
+          <Link href="/" className={brandActionClass}>
             <Home className="size-4" aria-hidden="true" />
             Back to homepage
           </Link>
-          <Link href="/browse" className={secondaryActionClass}>
+          <Link href="/browse" className={brandOutlineActionClass}>
             <Compass className="size-4" aria-hidden="true" />
             Browse listings
           </Link>

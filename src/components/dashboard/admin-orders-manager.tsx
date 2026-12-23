@@ -173,6 +173,7 @@ export function AdminOrdersManager() {
   const [searchInput, setSearchInput] = React.useState("")
   const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState<OrderStatus | "">("")
+  const [paymentStatusFilter, setPaymentStatusFilter] = React.useState<PaymentStatus | "">("")
   const [dateRange, setDateRange] = React.useState<"all" | "7d" | "30d" | "90d">("all")
   const [sortOrder, setSortOrder] = React.useState<"newest" | "oldest">("newest")
   const [page, setPage] = React.useState(1)
@@ -233,6 +234,7 @@ export function AdminOrdersManager() {
       const res = await fetchAdminOrders({
         search: debouncedSearch,
         status: statusFilter,
+        paymentStatus: paymentStatusFilter,
         dateRange,
         sort: sortOrder,
         page,
@@ -253,7 +255,7 @@ export function AdminOrdersManager() {
         setFetching(false)
       }
     }
-  }, [debouncedSearch, statusFilter, dateRange, sortOrder, page, pageSize])
+  }, [debouncedSearch, statusFilter, paymentStatusFilter, dateRange, sortOrder, page, pageSize])
 
   // Fetch in the effect with state updates in async callbacks (not in the
   // effect body) so fast filter/page changes cannot cause cascading renders.
@@ -265,6 +267,7 @@ export function AdminOrdersManager() {
     fetchAdminOrders({
       search: debouncedSearch,
       status: statusFilter,
+      paymentStatus: paymentStatusFilter,
       dateRange,
       sort: sortOrder,
       page,
@@ -291,7 +294,7 @@ export function AdminOrdersManager() {
     return () => {
       active = false
     }
-  }, [debouncedSearch, statusFilter, dateRange, sortOrder, page, pageSize])
+  }, [debouncedSearch, statusFilter, paymentStatusFilter, dateRange, sortOrder, page, pageSize])
 
   function handlePageChange(nextPage: number) {
     if (fetching || nextPage === page || nextPage < 1 || nextPage > totalPages) return
@@ -304,6 +307,7 @@ export function AdminOrdersManager() {
   const hasActiveFilters =
     searchInput.trim() !== "" ||
     statusFilter !== "" ||
+    paymentStatusFilter !== "" ||
     dateRange !== "all" ||
     sortOrder !== "newest"
 
@@ -311,6 +315,7 @@ export function AdminOrdersManager() {
     setSearchInput("")
     setDebouncedSearch("")
     setStatusFilter("")
+    setPaymentStatusFilter("")
     setDateRange("all")
     setSortOrder("newest")
     setPage(1)
@@ -335,7 +340,7 @@ export function AdminOrdersManager() {
           </nav>
           <h1
             className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-            style={{ fontFamily: "var(--font-admin-heading)" }}
+           
           >
             Orders Management
           </h1>
@@ -375,7 +380,7 @@ export function AdminOrdersManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.total}
             </p>
@@ -391,7 +396,7 @@ export function AdminOrdersManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.pending}
             </p>
@@ -407,7 +412,7 @@ export function AdminOrdersManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-burgundy"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.confirmed}
             </p>
@@ -423,7 +428,7 @@ export function AdminOrdersManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.delivered}
             </p>
@@ -498,10 +503,31 @@ export function AdminOrdersManager() {
           >
             <option value="">All Statuses</option>
             <option value="pending">Pending</option>
-            <option value="paid">Paid</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="shipped">Shipped</option>
             <option value="delivered">Delivered</option>
-            <option value="failed">Failed</option>
             <option value="cancelled">Cancelled</option>
+            <option value="refunded">Refunded</option>
+          </select>
+
+          <select
+            value={paymentStatusFilter}
+            onChange={(e) => {
+              setPaymentStatusFilter(e.target.value as PaymentStatus | "")
+              setPage(1)
+            }}
+            aria-label="Filter by payment status"
+            className={cn(
+              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
+              focusRing,
+            )}
+          >
+            <option value="">All Payment Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="paid">Paid</option>
+            <option value="failed">Failed</option>
+            <option value="expired">Expired</option>
+            <option value="refunded">Refunded</option>
           </select>
 
           <select
@@ -830,7 +856,7 @@ export function AdminOrdersManager() {
                   <h2
                     id="order-detail-title"
                     className="text-lg font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     Order {selectedOrder.orderNumber}
                   </h2>

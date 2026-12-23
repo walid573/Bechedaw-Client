@@ -19,8 +19,10 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 import { Logo } from "@/components/logo"
+import { NotificationBell } from "@/components/notification-bell"
 import { UserAvatar } from "@/components/user-avatar"
 import type { SellerProfile } from "@/lib/api/seller"
+import { DASHBOARD_HOME } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 export interface SellerNavItem {
@@ -83,20 +85,23 @@ function SidebarContent({
               Seller Hub
             </p>
           </div>
-          {onClose && (
-            <button
-              type="button"
-              autoFocus
-              onClick={onClose}
-              aria-label="Close dashboard navigation"
-              className={cn(
-                "-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors duration-150 hover:bg-warm-ivory hover:text-burgundy",
-                focusRing,
-              )}
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            <NotificationBell />
+            {onClose && (
+              <button
+                type="button"
+                autoFocus
+                onClick={onClose}
+                aria-label="Close dashboard navigation"
+                className={cn(
+                  "-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/55 transition-colors duration-150 hover:bg-warm-ivory hover:text-burgundy",
+                  focusRing,
+                )}
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         <Link
@@ -261,17 +266,33 @@ export function SellerShell({
           <Menu className="size-5" aria-hidden="true" />
         </button>
         <Logo />
-        <Link
-          href="/"
-          aria-label="Back to home page"
-          title="Back to home"
-          className={cn(
-            "ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/60 transition-colors duration-150 hover:bg-warm-ivory hover:text-burgundy",
-            focusRing,
-          )}
-        >
-          <House className="size-[18px]" aria-hidden="true" />
-        </Link>
+        <div className="ml-auto flex items-center gap-1">
+          <Link
+            href={DASHBOARD_HOME.seller}
+            aria-label="My seller dashboard"
+            className={cn("shrink-0 rounded-full", focusRing)}
+          >
+            <UserAvatar
+              image={profile.avatar}
+              name={profile.name}
+              sizes="32px"
+              className="size-8 border border-charcoal/10"
+              fallbackClassName="bg-warm-ivory text-xs font-bold"
+            />
+          </Link>
+          <NotificationBell />
+          <Link
+            href="/"
+            aria-label="Back to home page"
+            title="Back to home"
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-lg text-charcoal/60 transition-colors duration-150 hover:bg-warm-ivory hover:text-burgundy",
+              focusRing,
+            )}
+          >
+            <House className="size-[18px]" aria-hidden="true" />
+          </Link>
+        </div>
         <span className="inline-flex items-center rounded-full bg-warm-ivory px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-burgundy">
           Seller Hub
         </span>
@@ -304,7 +325,7 @@ export function SellerShell({
       )}
 
       <div className="flex-1 lg:pl-60">
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
           {children}
         </main>
       </div>

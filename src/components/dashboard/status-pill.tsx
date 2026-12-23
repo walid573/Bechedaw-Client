@@ -11,6 +11,7 @@ const PILL_LABELS: Record<PillStatus, string> = {
   delivered: "Delivered",
   sold: "Sold",
   rejected: "Rejected",
+  removed: "Removed",
   cancelled: "Cancelled",
   refunded: "Refunded",
 }
@@ -27,9 +28,14 @@ const PILL_STYLES: Record<PillStatus, string> = {
   sold: "bg-charcoal/10 text-charcoal/75",
   // Closed / unsuccessful: muted
   rejected: "bg-burgundy/5 text-burgundy/80",
+  removed: "bg-charcoal/10 text-charcoal/60",
   cancelled: "bg-charcoal/5 text-charcoal/50",
   refunded: "bg-charcoal/5 text-charcoal/50",
 }
+
+/** Neutral fallback so an unexpected API status never renders an unstyled pill. */
+const FALLBACK_LABEL = "Unknown"
+const FALLBACK_STYLE = "bg-charcoal/10 text-charcoal/60"
 
 export function StatusPill({
   status,
@@ -38,16 +44,18 @@ export function StatusPill({
   status: PillStatus
   className?: string
 }) {
+  const label = PILL_LABELS[status] ?? FALLBACK_LABEL
+  const style = PILL_STYLES[status] ?? FALLBACK_STYLE
   return (
     <span
       className={cn(
         "inline-flex h-6 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[10px] font-semibold uppercase tracking-[0.1em]",
-        PILL_STYLES[status],
+        style,
         className,
       )}
     >
       <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
-      {PILL_LABELS[status]}
+      {label}
     </span>
   )
 }

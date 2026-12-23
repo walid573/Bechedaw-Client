@@ -13,6 +13,10 @@ export interface BuyerMarketplaceProfile {
   currency: "BDT" | "USD"
   role: "user" | "seller" | "admin"
   sellerStatus: "none" | "pending" | "approved" | "rejected"
+  /** Seller-only suspension state from `GET /api/v1/me` (buyer access unaffected). */
+  isSellerSuspended?: boolean
+  sellerSuspendedAt?: string | null
+  sellerSuspensionReason?: string | null
   createdAt: string | null
 }
 
@@ -73,6 +77,8 @@ export interface BuyerReviewItem {
   orderId: string
   listingId: string
   listingTitle: string
+  /** Public listing id while the listing is active; null once sold/removed. */
+  listingPublicId?: string | null
   listingImage: string
   sellerName: string
   rating: number

@@ -89,16 +89,16 @@ export function HeroSection() {
 
           <div className="mt-6 flex flex-wrap gap-4">
             <Link
-              href="/browse"
-              className="inline-flex h-12 items-center gap-2 border border-burgundy bg-burgundy px-6 text-sm font-semibold text-white hover:opacity-90"
-            >
-              Explore Listings <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
               href="/apply-seller"
-              className="inline-flex h-12 items-center border border-burgundy bg-white px-6 text-sm font-semibold text-burgundy hover:bg-burgundy/5"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-burgundy bg-burgundy px-6 text-sm font-semibold text-white transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
             >
               Start Selling
+            </Link>
+            <Link
+              href="/browse"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-burgundy bg-white px-6 text-sm font-semibold text-burgundy transition-[background-color,scale,transform] duration-100 ease-out hover:bg-burgundy/5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+            >
+              Explore Listings <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
 

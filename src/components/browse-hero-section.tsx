@@ -70,7 +70,7 @@ export function BrowseHeroSection() {
               className="h-11 w-full min-w-0 bg-transparent text-sm text-charcoal outline-none placeholder:text-charcoal/50"
             />
           </label>
-          <button type="submit" className="h-11 shrink-0 bg-burgundy px-6 text-sm font-semibold text-white hover:opacity-90 sm:px-7">
+          <button type="submit" className="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-burgundy px-6 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:px-7">
             Search
           </button>
         </form>

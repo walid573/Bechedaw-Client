@@ -145,10 +145,14 @@ function AlertDialogAction({
   className,
   ...props
 }: React.ComponentProps<typeof Button>) {
+  // Must be wired to the AlertDialog Close primitive: a plain Button inside
+  // the popup fires onClick but never closes the (uncontrolled) dialog, so a
+  // confirm click looked like nothing happened. Mirrors AlertDialogCancel.
   return (
-    <Button
+    <AlertDialogPrimitive.Close
       data-slot="alert-dialog-action"
       className={cn(className)}
+      render={<Button />}
       {...props}
     />
   )

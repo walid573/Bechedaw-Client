@@ -11,6 +11,7 @@ import {
   Heart,
   RefreshCw,
   ShoppingBag,
+  Star,
   Store,
   Truck,
 } from "lucide-react"
@@ -20,11 +21,13 @@ import { StatusPill } from "@/components/dashboard/status-pill"
 import {
   getBuyerOrderSummary,
   getBuyerProfile,
+  getBuyerReviews,
   getBuyerWishlist,
   listBuyerOrders,
   type BuyerMarketplaceProfile,
   type BuyerOrderRow,
   type BuyerOrderSummary,
+  type BuyerReviewItem,
   type WishlistItem,
 } from "@/lib/api/buyer"
 import { formatPrice } from "@/lib/data/listings"
@@ -71,6 +74,7 @@ export default function BuyerOverviewPage() {
   const [summary, setSummary] = React.useState<BuyerOrderSummary | null>(null)
   const [recentOrders, setRecentOrders] = React.useState<BuyerOrderRow[]>([])
   const [wishlist, setWishlist] = React.useState<WishlistItem[]>([])
+  const [reviews, setReviews] = React.useState<BuyerReviewItem[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [reloadNonce, setReloadNonce] = React.useState(0)
@@ -79,11 +83,12 @@ export default function BuyerOverviewPage() {
     let cancelled = false
 
     const load = async () => {
-      const [profileRes, summaryRes, ordersRes, wishlistRes] = await Promise.all([
+      const [profileRes, summaryRes, ordersRes, wishlistRes, reviewsRes] = await Promise.all([
         getBuyerProfile(),
         getBuyerOrderSummary(),
         listBuyerOrders({ page: 1, limit: 3 }),
         getBuyerWishlist(),
+        getBuyerReviews(),
       ])
 
       if (cancelled) return
@@ -107,6 +112,9 @@ export default function BuyerOverviewPage() {
       setRecentOrders(ordersRes.body.data)
       if (wishlistRes.body.success && Array.isArray(wishlistRes.body.data)) {
         setWishlist(wishlistRes.body.data)
+      }
+      if (reviewsRes.body.success && reviewsRes.body.data?.reviews) {
+        setReviews(reviewsRes.body.data.reviews)
       }
       setError(null)
       setLoading(false)
@@ -435,6 +443,104 @@ export default function BuyerOverviewPage() {
               </section>
             </div>
           </div>
+
+          {/* Recent Reviews */}
+          <section
+            aria-labelledby="recent-reviews-heading"
+            className="rounded-2xl border border-charcoal/10 bg-white p-6 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-charcoal/10 pb-4">
+              <div>
+                <h2
+                  id="recent-reviews-heading"
+                  className="text-base font-bold text-charcoal"
+                >
+                  Your Reviews
+                </h2>
+                <p className="text-xs text-charcoal/55">
+                  Recent reviews you&apos;ve submitted
+                </p>
+              </div>
+              <Link
+                href="/dashboard/buyer/reviews"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy hover:underline"
+              >
+                View All
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            {reviews.length === 0 ? (
+              <div className="py-12 text-center">
+                <Star
+                  className="mx-auto size-9 text-charcoal/25"
+                  aria-hidden="true"
+                />
+                <p className="mt-3 text-sm font-semibold text-charcoal">
+                  No reviews yet
+                </p>
+                <p className="mt-1 text-xs text-charcoal/55">
+                  Your submitted reviews will appear here after you rate a
+                  delivered order.
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-charcoal/10">
+                {reviews.slice(0, 3).map((review) => (
+                  <li key={review.id} className="py-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-charcoal/10 bg-warm-ivory">
+                          <Image
+                            src={review.listingImage}
+                            alt={review.listingTitle}
+                            fill
+                            sizes="48px"
+                            unoptimized={review.listingImage.startsWith("http")}
+                            className="object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal/50">
+                              {review.listingTitle}
+                            </span>
+                            <div className="flex items-center gap-0.5 text-sm font-semibold text-charcoal">
+                              {Array.from({ length: 5 }, (_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`size-4 ${
+                                    i < review.rating
+                                      ? "fill-yellow-400 text-yellow-400"
+                                      : "text-charcoal/20"
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-charcoal/55">
+                            {review.comment}
+                          </p>
+                          <p className="mt-1 text-[11px] text-charcoal/45">
+                            {formatDate(review.createdAt)}
+                          </p>
+                        </div>
+                      </div>
+                      {review.listingPublicId && (
+                        <Link
+                          href={`/listing/${review.listingPublicId}`}
+                          className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-charcoal/15 bg-white px-3 text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/30 hover:bg-warm-ivory hover:text-burgundy"
+                        >
+                          View Listing
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </>
       )}
     </BuyerShell>

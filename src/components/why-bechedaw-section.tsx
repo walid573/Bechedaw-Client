@@ -1,14 +1,22 @@
 import Image from "next/image"
-import { Tag, Compass, Recycle, MapPin } from "lucide-react"
+import {
+  BadgeCheck,
+  CreditCard,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  type LucideIcon,
+} from "lucide-react"
 import type { WhyFeature } from "@/lib/types"
 import { whyFeatures } from "@/lib/data/why-bechedaw"
 
-const iconMap = {
-  tag: Tag,
-  compass: Compass,
-  recycle: Recycle,
-  mapPin: MapPin,
-} as const
+const iconMap: Record<WhyFeature["icon"], LucideIcon> = {
+  shieldCheck: ShieldCheck,
+  badgeCheck: BadgeCheck,
+  creditCard: CreditCard,
+  star: Star,
+  sparkles: Sparkles,
+}
 
 export function WhyBechedawSection({ features = whyFeatures }: { features?: WhyFeature[] }) {
   return (

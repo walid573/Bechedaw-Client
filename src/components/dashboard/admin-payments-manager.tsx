@@ -428,7 +428,7 @@ export function AdminPaymentsManager() {
           </nav>
           <h1
             className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-            style={{ fontFamily: "var(--font-admin-heading)" }}
+           
           >
             Payments Management
           </h1>
@@ -468,7 +468,7 @@ export function AdminPaymentsManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {kpis.total}
             </p>
@@ -486,7 +486,7 @@ export function AdminPaymentsManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {kpis.successful}
             </p>
@@ -505,7 +505,7 @@ export function AdminPaymentsManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {kpis.pending}
             </p>
@@ -523,7 +523,7 @@ export function AdminPaymentsManager() {
             </div>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {kpis.failed}
             </p>
@@ -697,7 +697,7 @@ export function AdminPaymentsManager() {
             <div>
               <h2
                 className="text-sm font-bold text-charcoal"
-                style={{ fontFamily: "var(--font-admin-heading)" }}
+               
               >
                 Manual Review Queue
               </h2>
@@ -1033,7 +1033,7 @@ export function AdminPaymentsManager() {
                   <h2
                     id="payment-detail-title"
                     className="text-lg font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     Payment {selectedPayment.paymentId}
                   </h2>
@@ -1337,7 +1337,7 @@ export function AdminPaymentsManager() {
                 <h2
                   id="refund-confirm-title"
                   className="text-lg font-bold text-charcoal"
-                  style={{ fontFamily: "var(--font-admin-heading)" }}
+                 
                 >
                   Confirm Full Refund
                 </h2>

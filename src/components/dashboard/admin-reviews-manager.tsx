@@ -215,7 +215,7 @@ export function AdminReviewsManager() {
       <header>
         <h1
           className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-          style={{ fontFamily: "var(--font-admin-heading)" }}
+         
         >
           Reviews
         </h1>
@@ -516,7 +516,7 @@ export function AdminReviewsManager() {
             <h3
               id="remove-review-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Remove Review
             </h3>

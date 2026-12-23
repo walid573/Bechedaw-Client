@@ -1,82 +1,38 @@
-"use client"
+import { redirect } from "next/navigation"
+import { backendRequest } from "@/lib/api/server"
+import type { BuyerMarketplaceProfile } from "@/lib/api/buyer"
+import { DashboardAccessGuard } from "@/components/dashboard/dashboard-access-guard"
 
-import * as React from "react"
-import { usePathname, useRouter } from "next/navigation"
-import { useAuth } from "@/components/auth-provider"
-import { DASHBOARD_HOME } from "@/lib/navigation"
+/**
+ * Server-side authentication guard for the whole `(dashboard)` route group.
+ *
+ * Mirrors the established `app/(public)/listing/create/layout.tsx` pattern:
+ * the caller is resolved from the BetterAuth session cookie through
+ * `GET /api/v1/me` (the cookie is exchanged server-side for a short-lived
+ * backend JWT; the JWT and the resulting role never come from the browser).
+ *
+ * - Unauthenticated visitors (backend answers 401) are redirected to the
+ *   existing `/signin` page before any protected dashboard content renders.
+ * - Role-based authorization is unchanged: the client-side
+ *   `DashboardAccessGuard` keeps enforcing buyer/seller/admin section
+ *   boundaries, and backend RBAC remains authoritative for every API call.
+ * - Transient backend failures (network errors, 5xx) deliberately fall through
+ *   to the existing client guard instead of redirecting, so a backend outage
+ *   cannot create an authentication redirect loop.
+ */
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  const { status, body } = await backendRequest<{ user: BuyerMarketplaceProfile }>(
+    "/api/v1/me",
+  )
+  const profile = status === 200 && body.success ? body.data?.user ?? null : null
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const router = useRouter()
-  const { user, hydrated } = useAuth()
-
-  const role = user?.role ?? null
-  const sellerStatus = user?.sellerStatus ?? null
-  const home = role ? DASHBOARD_HOME[role] : null
-  const normalizedPath =
-    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
-  const isDashboardRoot = normalizedPath === "/dashboard"
-  // Pending/rejected seller applicants (role `user`, or legacy non-approved
-  // `seller` accounts) have no seller dashboard data yet. They get the
-  // dedicated application status experience at `/dashboard/seller`; deeper
-  // seller routes redirect there instead of showing a generic dashboard error.
-  const isSellerApplicant =
-    (role === "user" || role === "seller") &&
-    (sellerStatus === "pending" || sellerStatus === "rejected")
-  const isSellerStatusRoute = normalizedPath === "/dashboard/seller"
-  const isSellerSubRoute = normalizedPath.startsWith("/dashboard/seller/")
-  // Each role may only open its own dashboard section (admins → /dashboard/admin, etc.).
-  const inOwnSection =
-    home !== null &&
-    (normalizedPath === home || normalizedPath.startsWith(`${home}/`))
-  const canAccessSection =
-    (isDashboardRoot ||
-      inOwnSection ||
-      (isSellerApplicant && isSellerStatusRoute)) &&
-    !(isSellerApplicant && isSellerSubRoute)
-
-  React.useEffect(() => {
-    if (!hydrated) return
-
-    if (!role) {
-      router.replace("/signin")
-      return
-    }
-
-    // Keep account switching role-safe: a pending/rejected applicant's other
-    // seller sub-routes always resolve to the status page.
-    if (isSellerApplicant && isSellerSubRoute) {
-      router.replace("/dashboard/seller")
-      return
-    }
-
-    // `/dashboard` is the neutral role-resolver route. Every other path outside
-    // the user's own section is a real cross-role access attempt: send them to
-    // the dedicated 403 page. Backend RBAC still rejects every cross-role API call.
-    if (
-      !isDashboardRoot &&
-      !inOwnSection &&
-      !(isSellerApplicant && isSellerStatusRoute)
-    ) {
-      router.replace("/unauthorized")
-    }
-  }, [hydrated, role, isDashboardRoot, inOwnSection, isSellerApplicant, isSellerStatusRoute, isSellerSubRoute, router])
-
-  if (!hydrated || !user || !canAccessSection) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="flex min-h-svh w-full items-center justify-center bg-warm-ivory"
-      >
-        <span className="text-sm text-charcoal/55">
-          {hydrated && user && !canAccessSection
-            ? "Checking your access…"
-            : "Loading your dashboard…"}
-        </span>
-      </div>
-    )
+  if (status === 401 || (status === 200 && !profile)) {
+    redirect("/signin")
   }
 
-  return <>{children}</>
+  return <DashboardAccessGuard>{children}</DashboardAccessGuard>
 }

@@ -14,13 +14,19 @@ interface CategorySectionProps {
   categoriesPromise: Promise<CategoriesResult>
 }
 
+/** The homepage "Explore" section shows at most this many categories. */
+const MAX_HOMEPAGE_CATEGORIES = 8
+
 export async function CategorySection({ categoriesPromise }: CategorySectionProps) {
   const result = await categoriesPromise
   const { categories, error } = result
+  // Cap the homepage grid at MAX_HOMEPAGE_CATEGORIES; the full set remains on
+  // /categories. Fewer than the cap renders as-is — no placeholder cards.
+  const visibleCategories = categories.slice(0, MAX_HOMEPAGE_CATEGORIES)
   const counts =
-    error || categories.length === 0
+    error || visibleCategories.length === 0
       ? null
-      : await getCategoryCounts(categories.map((category) => category.slug))
+      : await getCategoryCounts(visibleCategories.map((category) => category.slug))
 
   return (
     <section
@@ -47,7 +53,7 @@ export async function CategorySection({ categoriesPromise }: CategorySectionProp
             </p>
           </div>
           <Link
-            href="/browse"
+            href="/categories"
             className="group inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-burgundy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy sm:self-auto"
           >
             View all categories
@@ -89,7 +95,7 @@ export async function CategorySection({ categoriesPromise }: CategorySectionProp
           </div>
         ) : (
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
-            {categories.map((category) => (
+            {visibleCategories.map((category) => (
               <CategoryCard
                 key={category.id}
                 category={category}

@@ -3,7 +3,8 @@ import type { Condition } from "@/lib/conditions"
 
 export type AdminUserRole = "user" | "seller" | "admin"
 export type AdminSellerStatus = "none" | "pending" | "approved" | "rejected"
-export type AdminListingStatus = "pending" | "active" | "rejected" | "sold"
+export type AdminListingStatus = "pending" | "active" | "rejected" | "sold" | "removed"
+export type AdminListingSort = "newest" | "oldest" | "price_asc" | "price_desc"
 export type SellerApplicationStatus = "pending" | "approved" | "rejected"
 
 export type AdminOrderStatus =
@@ -155,8 +156,36 @@ export interface AdminUserItem {
   role: AdminUserRole
   sellerStatus: AdminSellerStatus
   isBanned: boolean
+  isSellerSuspended: boolean
+  sellerSuspendedAt: string | null
+  sellerSuspensionReason: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** Mirrors `AdminUserOrderDto` from `bechedaw-server/src/services/admin-user.ts`. */
+export interface AdminUserOrderItem {
+  id: string
+  orderNumber: string
+  listingTitle: string
+  role: "buyer" | "seller"
+  counterpartyName: string | null
+  amount: number
+  currency: string
+  orderStatus: AdminOrderStatus
+  paymentStatus: AdminPaymentStatus | null
+  createdAt: string
+}
+
+export interface AdminUserOrdersResponse {
+  items: AdminUserOrderItem[]
+  meta: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+    hasNext: boolean
+  }
 }
 
 export interface AdminUsersCounts {
@@ -243,6 +272,9 @@ export interface AdminListingItem {
   approvedAt: string | null
   approvedBy: string | null
   rejectionReason: string | null
+  isFeatured: boolean
+  removedAt: string | null
+  removalReason: string | null
   createdAt: string
   updatedAt: string
 }
@@ -253,6 +285,7 @@ export interface AdminListingsCounts {
   active: number
   rejected: number
   sold: number
+  removed: number
 }
 
 export interface AdminListingsResponse {
@@ -287,6 +320,7 @@ export interface AdminOverviewData {
     pending: number
     sold: number
     rejected: number
+    removed?: number
   }
   orders: {
     total: number
@@ -366,6 +400,8 @@ export interface AdminCategoryItem {
   name: string
   slug: string
   description: string | null
+  image: string | null
+  isActive: boolean
   listingCount: number
   childCategoryCount: number
   createdAt: string
@@ -376,6 +412,8 @@ export interface AdminCategoriesCounts {
   total: number
   deletable: number
   inUse: number
+  active: number
+  inactive: number
 }
 
 export interface AdminCategoriesResponse {
@@ -394,6 +432,8 @@ export interface AdminCategoryInput {
   name: string
   description?: string
   slug?: string
+  image?: string | null
+  isActive?: boolean
 }
 
 /* -------------------------------------------------------------------------- */
@@ -452,6 +492,9 @@ export interface AdminSellerItem {
   role: AdminUserRole
   sellerStatus: AdminSellerStatus
   isBanned: boolean
+  isSellerSuspended: boolean
+  sellerSuspendedAt: string | null
+  sellerSuspensionReason: string | null
   createdAt: string
   listingCount: number
   application: {
@@ -472,6 +515,37 @@ export interface AdminSellersCounts {
   pending: number
   rejected: number
   banned: number
+  suspended: number
+}
+
+/** Mirrors `AdminSellerDetail` from `bechedaw-server/src/services/admin-seller.ts`. */
+export interface AdminSellerDetailData {
+  seller: AdminSellerItem
+  listingsByStatus: Record<string, number>
+  totalOrdersReceived: number
+  lifetimePaidRevenue: number
+  recentSales: Array<{
+    orderId: string
+    orderNumber: string
+    listingTitle: string
+    buyerName: string | null
+    amount: number
+    currency: string
+    paidAt: string | null
+  }>
+  listings: {
+    items: Array<{
+      id: string
+      title: string
+      price: number
+      status: AdminListingStatus
+      isFeatured: boolean
+      views: number
+      image: string | null
+      createdAt: string
+    }>
+    meta: { page: number; limit: number; total: number; totalPages: number; hasNext: boolean }
+  }
 }
 
 export interface AdminSellersResponse {
@@ -561,7 +635,13 @@ export async function fetchAdminCategories(params: {
       total: meta.total ?? json.data.length,
       totalPages: meta.totalPages ?? 1,
       hasNext: Boolean(meta.hasNext),
-      counts: meta.counts ?? { total: json.data.length, deletable: 0, inUse: 0 },
+      counts: meta.counts ?? {
+        total: json.data.length,
+        deletable: 0,
+        inUse: 0,
+        active: json.data.length,
+        inactive: 0,
+      },
     },
   }
 }
@@ -591,6 +671,45 @@ export async function deleteAdminCategory(id: string): Promise<{ id: string }> {
     { method: "DELETE" },
   )
   return json.data
+}
+
+/**
+ * Uploads a category image to Cloudinary via the backend proxy.
+ * Mirrors the existing listing image upload flow: the file is read as a
+ * base64 data URL and POSTed as JSON to `POST /api/admin/uploads/categories`,
+ * which forwards it to the admin-only backend Cloudinary upload. The backend
+ * contract is a JSON body `{ image }` — multipart FormData is not accepted.
+ */
+export async function uploadCategoryImage(
+  file: File,
+): Promise<{ url: string; publicId: string }> {
+  const buffer = await file.arrayBuffer()
+  let binary = ""
+  const bytes = new Uint8Array(buffer)
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  const image = `data:${file.type || "application/octet-stream"};base64,${btoa(binary)}`
+
+  const res = await fetch("/api/admin/uploads/categories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image }),
+    cache: "no-store",
+  })
+
+  const parsed = (await res.json().catch(() => null)) as {
+    success?: boolean
+    message?: string
+    data?: { secure_url?: string; public_id?: string }
+  } | null
+
+  if (!res.ok || !parsed?.success || !parsed.data?.secure_url) {
+    const message = parsed?.message ?? `Upload failed with status ${res.status}`
+    throw new Error(message)
+  }
+
+  return { url: parsed.data.secure_url, publicId: parsed.data.public_id ?? "" }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -678,9 +797,30 @@ export async function fetchAdminSellers(params: {
       hasNext: Boolean(meta.hasNext),
       counts:
         meta.counts ??
-        { total: json.data.length, approved: 0, pending: 0, rejected: 0, banned: 0 },
+        {
+          total: json.data.length,
+          approved: 0,
+          pending: 0,
+          rejected: 0,
+          banned: 0,
+          suspended: 0,
+        },
     },
   }
+}
+
+export async function fetchAdminSellerDetail(
+  id: string,
+  params: { page?: number; limit?: number } = {},
+): Promise<AdminSellerDetailData> {
+  const qs = new URLSearchParams()
+  qs.set("page", String(params.page ?? 1))
+  qs.set("limit", String(params.limit ?? 10))
+
+  const json = await requestJson<AdminSellerDetailData>(
+    `/api/admin/sellers/${encodeURIComponent(id)}?${qs.toString()}`,
+  )
+  return json.data
 }
 
 export async function fetchAdminUsers(params: {
@@ -722,6 +862,30 @@ export async function fetchAdminUsers(params: {
 export async function fetchAdminUserDetail(id: string): Promise<AdminUserItem> {
   const json = await requestJson<AdminUserItem>(`/api/admin/users/${encodeURIComponent(id)}`)
   return json.data
+}
+
+export async function fetchAdminUserOrders(
+  id: string,
+  params: { page?: number; limit?: number } = {},
+): Promise<AdminUserOrdersResponse> {
+  const qs = new URLSearchParams()
+  qs.set("page", String(params.page ?? 1))
+  qs.set("limit", String(params.limit ?? 10))
+
+  const json = await requestJson<AdminUserOrderItem[]>(
+    `/api/admin/users/${encodeURIComponent(id)}/orders?${qs.toString()}`,
+  )
+  const meta = (json.meta ?? {}) as Partial<AdminUserOrdersResponse["meta"]>
+  return {
+    items: json.data,
+    meta: {
+      page: meta.page ?? 1,
+      limit: meta.limit ?? 10,
+      total: meta.total ?? json.data.length,
+      totalPages: meta.totalPages ?? 1,
+      hasNext: Boolean(meta.hasNext),
+    },
+  }
 }
 
 export async function updateAdminUserBan(
@@ -815,6 +979,7 @@ export async function fetchAdminListings(params: {
   categoryId?: string
   sellerId?: string
   dateRange?: "all" | "7d" | "30d"
+  sort?: AdminListingSort
   page?: number
   limit?: number
 }): Promise<AdminListingsResponse> {
@@ -824,6 +989,7 @@ export async function fetchAdminListings(params: {
   if (params.categoryId) qs.set("categoryId", params.categoryId)
   if (params.sellerId) qs.set("sellerId", params.sellerId)
   if (params.dateRange && params.dateRange !== "all") qs.set("dateRange", params.dateRange)
+  if (params.sort && params.sort !== "newest") qs.set("sort", params.sort)
   qs.set("page", String(params.page ?? 1))
   qs.set("limit", String(params.limit ?? 12))
 
@@ -845,9 +1011,38 @@ export async function fetchAdminListings(params: {
         active: 0,
         rejected: 0,
         sold: 0,
+        removed: 0,
       },
     },
   }
+}
+
+export async function setListingFeatured(
+  id: string,
+  featured: boolean,
+): Promise<AdminListingItem> {
+  const json = await requestJson<AdminListingItem>(
+    `/api/admin/listings/${encodeURIComponent(id)}/feature`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ featured }),
+    },
+  )
+  return json.data
+}
+
+export async function removeAdminListing(
+  id: string,
+  reason: string,
+): Promise<AdminListingItem> {
+  const json = await requestJson<AdminListingItem>(
+    `/api/admin/listings/${encodeURIComponent(id)}/remove`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ reason }),
+    },
+  )
+  return json.data
 }
 
 export async function approveAdminListing(id: string): Promise<AdminListingItem> {
@@ -875,6 +1070,7 @@ export async function rejectAdminListing(
 export async function fetchAdminOrders(params: {
   search?: string
   status?: AdminOrderStatus | ""
+  paymentStatus?: AdminPaymentStatus | ""
   dateRange?: AdminDateRange
   sort?: AdminSortOrder
   page?: number
@@ -883,6 +1079,7 @@ export async function fetchAdminOrders(params: {
   const qs = new URLSearchParams()
   if (params.search?.trim()) qs.set("search", params.search.trim())
   if (params.status) qs.set("status", params.status)
+  if (params.paymentStatus) qs.set("paymentStatus", params.paymentStatus)
   if (params.dateRange && params.dateRange !== "all") qs.set("dateRange", params.dateRange)
   if (params.sort && params.sort !== "newest") qs.set("sort", params.sort)
   qs.set("page", String(params.page ?? 1))

@@ -54,4 +54,18 @@ function Button({
   )
 }
 
+/**
+ * Shared class strings for the standalone brand action buttons/links used on
+ * the status pages (404, 403, error). They intentionally do not use the
+ * Button component: these pages render `<Link>` elements and form-adjacent
+ * buttons with a larger, brand-specific geometry (rounded-xl, h-11) that the
+ * shadcn variants do not cover. Keeping the classes here gives every status
+ * page one source of truth for the identical primary/secondary pairing.
+ */
+export const brandActionClass =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-burgundy px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(112,45,60,0.9)] transition-colors duration-150 hover:bg-burgundy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+
+export const brandOutlineActionClass =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-burgundy/15 bg-white px-5 text-sm font-semibold text-charcoal transition-colors duration-150 hover:border-burgundy/35 hover:bg-warm-ivory hover:text-burgundy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+
 export { Button, buttonVariants }

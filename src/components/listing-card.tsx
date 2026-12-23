@@ -63,18 +63,22 @@ export function ListingCard({ listing }: ListingCardProps) {
           <h3 className="mt-1 truncate text-xs font-semibold text-charcoal transition-colors group-hover:text-burgundy">
             {listing.title}
           </h3>
+          {listing.description?.trim() && (
+            <p className="mt-1 line-clamp-2 text-xs leading-5 text-charcoal/55">
+              {listing.description.trim()}
+            </p>
+          )}
           <p className="mt-2 text-sm font-bold text-burgundy">
             {formatPrice(listing.price, listing.currency)}
           </p>
-          <p className="mt-1 text-[10px] text-charcoal/45">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {listing.condition && (
-              <>
+              <span className="inline-flex items-center rounded-full border border-burgundy/15 bg-burgundy/5 px-2 py-0.5 text-[10px] font-semibold text-burgundy">
                 {formatConditionLabel(listing.condition)}
-                <span className="mx-1">&middot;</span>
-              </>
+              </span>
             )}
-            {listing.location}
-          </p>
+            <span className="text-[10px] text-charcoal/45">{listing.location}</span>
+          </div>
         </div>
       </Link>
       

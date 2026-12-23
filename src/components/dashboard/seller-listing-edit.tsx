@@ -100,6 +100,11 @@ const STATUS_NOTES: Record<
     title: "This listing is sold",
     body: "A sold listing is kept as a historical record for its orders, so it can no longer be edited.",
   },
+  removed: {
+    tone: "danger",
+    title: "This listing was removed by an administrator",
+    body: "Removed listings are kept as records but can no longer be edited or relisted.",
+  },
 }
 
 const TONE_CLASSES: Record<"info" | "warn" | "danger" | "muted", string> = {
@@ -111,7 +116,13 @@ const TONE_CLASSES: Record<"info" | "warn" | "danger" | "muted", string> = {
 
 export function SellerListingEdit({ listing }: { listing: SellerListingDetail }) {
   const router = useRouter()
+  // Both are terminal, non-editable states on the backend: a sold listing is a
+  // historical order record and a removed listing is a final moderation outcome
+  // (PATCH /api/v1/listings/:id rejects both).
+  const isLocked = listing.status === "sold" || listing.status === "removed"
   const isSold = listing.status === "sold"
+  // Critical fields are locked when there are confirmed/shipped orders in progress.
+  const hasInProgressOrders = listing.hasInProgressOrders === true
   const note = STATUS_NOTES[listing.status]
 
   const [title, setTitle] = React.useState(listing.title)
@@ -220,7 +231,7 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    if (submittingRef.current || isSubmitting || isSold) return
+    if (submittingRef.current || isSubmitting || isLocked) return
 
     if (categoriesStatus !== "done") {
       setSubmitError("Categories are still loading. Please wait before saving.")
@@ -337,7 +348,9 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
     }
   }
 
-  const fieldDisabled = isSubmitting || isSold
+  const fieldDisabled = isSubmitting || isLocked
+  // Critical fields are additionally locked when in-progress orders exist.
+  const criticalFieldsDisabled = fieldDisabled || hasInProgressOrders
 
   return (
     <div className="space-y-6">
@@ -487,7 +500,7 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                         Primary
                       </span>
                     )}
-                    {!isSold && (
+                    {!isLocked && (
                       <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1">
                         {index > 0 && (
                           <button
@@ -612,7 +625,7 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
               </div>
             )}
 
-            {!isSold && totalImages < MAX_IMAGES && (
+            {!isLocked && !hasInProgressOrders && totalImages < MAX_IMAGES && (
               <>
                 <div
                   onDragOver={(event) => {
@@ -661,6 +674,16 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                 </div>
               </>
             )}
+            {hasInProgressOrders && !isLocked && (
+              <div className="mt-4 rounded-xl border border-burgundy/20 bg-[#fff2ee] p-3 text-center">
+                <AlertCircle className="mx-auto size-5 text-burgundy/70" aria-hidden="true" />
+                <p className="mt-1.5 text-xs text-burgundy/80">
+                  Image changes are locked because this listing has confirmed or
+                  shipped orders in progress. Non-critical fields (category,
+                  condition, location) can still be edited.
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Details */}
@@ -671,13 +694,18 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                 <div>
                   <label htmlFor="edit-title" className={labelClass}>
                     Product Title
+                    {hasInProgressOrders && (
+                      <span className="ml-1 text-[10px] font-normal text-burgundy/70" aria-hidden="true">
+                        (locked — in-progress orders)
+                      </span>
+                    )}
                   </label>
                   <input
                     id="edit-title"
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     maxLength={100}
-                    disabled={fieldDisabled}
+                    disabled={criticalFieldsDisabled}
                     placeholder="e.g., Apple iPhone 13"
                     className={fieldClass}
                   />
@@ -722,13 +750,18 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
               <div>
                 <label htmlFor="edit-description" className={labelClass}>
                   Product Description
+                  {hasInProgressOrders && (
+                    <span className="ml-1 text-[10px] font-normal text-burgundy/70" aria-hidden="true">
+                      (locked — in-progress orders)
+                    </span>
+                  )}
                 </label>
                 <textarea
                   id="edit-description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   maxLength={2000}
-                  disabled={fieldDisabled}
+                  disabled={criticalFieldsDisabled}
                   placeholder="Describe your product…"
                   className={cn(fieldClass, "h-32 resize-none py-2.5 leading-6")}
                 />
@@ -741,6 +774,11 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                 <div>
                   <label htmlFor="edit-price" className={labelClass}>
                     Price (BDT)
+                    {hasInProgressOrders && (
+                      <span className="ml-1 text-[10px] font-normal text-burgundy/70" aria-hidden="true">
+                        (locked — in-progress orders)
+                      </span>
+                    )}
                   </label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-burgundy">
@@ -753,7 +791,7 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                       onChange={(event) =>
                         setPrice(event.target.value.replace(/[^\d]/g, ""))
                       }
-                      disabled={fieldDisabled}
+                      disabled={criticalFieldsDisabled}
                       placeholder="45000"
                       className={cn(fieldClass, "pl-8")}
                     />
@@ -859,6 +897,8 @@ export function SellerListingEdit({ listing }: { listing: SellerListingDetail })
                 </>
               ) : isSold ? (
                 "Sold listings can't be edited"
+              ) : isLocked ? (
+                "Removed listings can't be edited"
               ) : (
                 "Save Changes"
               )}

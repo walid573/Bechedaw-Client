@@ -198,7 +198,7 @@ export function NotificationDropdown({
         id={id}
         role="menu"
         aria-label="Notifications"
-        className="w-80 p-2"
+        className="w-full p-2"
       >
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-charcoal/55">
           <Spinner className="animate-[spin_1.5s_linear_infinite]" />
@@ -214,7 +214,7 @@ export function NotificationDropdown({
         id={id}
         role="menu"
         aria-label="Notifications"
-        className="w-80 p-2"
+        className="w-full p-2"
       >
         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
           <XCircle className="size-6 text-charcoal/40" aria-hidden="true" />
@@ -244,7 +244,7 @@ export function NotificationDropdown({
         id={id}
         role="menu"
         aria-label="Notifications"
-        className="w-80 p-2"
+        className="w-full p-2"
       >
         <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
           <Bell className="size-6 text-charcoal/30" aria-hidden="true" />
@@ -262,7 +262,7 @@ export function NotificationDropdown({
       id={id}
       role="menu"
       aria-label="Notifications"
-      className="w-80 p-0"
+      className="w-full p-0"
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-charcoal/10">
         <h2 className="text-sm font-semibold text-charcoal">Notifications</h2>

@@ -7,10 +7,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  Package,
   RefreshCw,
   Search,
   SearchX,
   ShieldX,
+  Star,
   Store,
   X,
 } from "lucide-react"
@@ -18,9 +21,11 @@ import { toast } from "@/components/ui/toast"
 import { UserAvatar } from "@/components/user-avatar"
 import {
   approveAdminSellerApplication,
+  fetchAdminSellerDetail,
   fetchAdminSellers,
   rejectAdminSellerApplication,
   updateAdminUserBan,
+  type AdminSellerDetailData,
   type AdminSellerItem,
   type AdminSellersCounts,
   type AdminSellerStatus,
@@ -66,6 +71,13 @@ function StatusBadge({ seller }: { seller: AdminSellerItem }) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
         Banned
+      </span>
+    )
+  }
+  if (seller.sellerStatus === "approved" && seller.role === "seller" && seller.isSellerSuspended) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-[#F1D4CA] bg-[#FDF1EC] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-burgundy">
+        Suspended
       </span>
     )
   }
@@ -115,6 +127,7 @@ export function AdminSellersManager() {
     pending: 0,
     rejected: 0,
     banned: 0,
+    suspended: 0,
   })
   const [totalPages, setTotalPages] = React.useState(1)
   const [page, setPage] = React.useState(1)
@@ -130,6 +143,9 @@ export function AdminSellersManager() {
   const [error, setError] = React.useState<string | null>(null)
 
   const [detailTarget, setDetailTarget] = React.useState<AdminSellerItem | null>(null)
+  const [detailData, setDetailData] = React.useState<AdminSellerDetailData | null>(null)
+  const [detailLoading, setDetailLoading] = React.useState(false)
+  const [detailListingsPage, setDetailListingsPage] = React.useState(1)
   const [rejectTarget, setRejectTarget] = React.useState<AdminSellerItem | null>(null)
   const [rejectReason, setRejectReason] = React.useState("")
   const [banTarget, setBanTarget] = React.useState<AdminSellerItem | null>(null)
@@ -207,6 +223,34 @@ export function AdminSellersManager() {
 
   function isSeller(seller: AdminSellerItem): boolean {
     return seller.role === "seller" && seller.sellerStatus === "approved"
+  }
+
+  async function openDetail(seller: AdminSellerItem) {
+    setDetailTarget(seller)
+    setDetailListingsPage(1)
+    setDetailLoading(true)
+    setDetailData(null)
+    try {
+      const detail = await fetchAdminSellerDetail(seller.id)
+      setDetailData(detail)
+    } catch {
+      // Keep basic seller info if detail fetch fails
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  async function loadDetailListingsPage(page: number) {
+    if (!detailTarget || detailLoading) return
+    setDetailLoading(true)
+    try {
+      const detail = await fetchAdminSellerDetail(detailTarget.id, { page, limit: 10 })
+      setDetailData(detail)
+    } catch {
+      // Keep existing data on failure
+    } finally {
+      setDetailLoading(false)
+    }
   }
 
   async function runMutation(action: () => Promise<void>) {
@@ -317,7 +361,7 @@ export function AdminSellersManager() {
       <header>
         <h1
           className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-          style={{ fontFamily: "var(--font-admin-heading)" }}
+         
         >
           Sellers
         </h1>
@@ -328,12 +372,13 @@ export function AdminSellersManager() {
       </header>
 
       {/* Stat chips */}
-      <section aria-label="Seller overview" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label="Seller overview" className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
           { label: "Approved sellers", value: counts.approved },
           { label: "Pending applicants", value: counts.pending },
           { label: "Rejected applicants", value: counts.rejected },
           { label: "Banned", value: counts.banned },
+          { label: "Suspended sellers", value: counts.suspended },
         ].map((chip) => (
           <div
             key={chip.label}
@@ -342,7 +387,7 @@ export function AdminSellersManager() {
             <p className="text-xs font-medium text-[#8B8585]">{chip.label}</p>
             <p
               className="mt-1 text-2xl font-bold tabular-nums text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {chip.value.toLocaleString("en-US")}
             </p>
@@ -694,7 +739,7 @@ export function AdminSellersManager() {
           aria-modal="true"
           aria-labelledby="seller-detail-title"
         >
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
+          <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <UserAvatar
@@ -708,7 +753,7 @@ export function AdminSellersManager() {
                   <h3
                     id="seller-detail-title"
                     className="truncate text-base font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     {detailTarget.name}
                   </h3>
@@ -776,6 +821,170 @@ export function AdminSellersManager() {
               <p className="mt-4 rounded-xl border border-[#F1E4DF] bg-warm-ivory/50 p-4 text-xs leading-5 text-[#8B8585]">
                 No seller application on file — this account was promoted directly or seeded.
               </p>
+            )}
+
+            {detailData && (
+              <div className="mt-5 space-y-5 border-t border-[#F1E4DF] pt-5">
+                {/* Seller Summary Stats */}
+                <section aria-label="Seller summary">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      { label: "Listings", value: Object.values(detailData.listingsByStatus).reduce((a, b) => a + b, 0) },
+                      { label: "Active", value: detailData.listingsByStatus.active ?? 0 },
+                      { label: "Pending", value: detailData.listingsByStatus.pending ?? 0 },
+                      { label: "Sold", value: detailData.listingsByStatus.sold ?? 0 },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="rounded-xl border border-[#F1E4DF] bg-warm-ivory/50 p-3"
+                      >
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8585]">
+                          {stat.label}
+                        </p>
+                        <p className="mt-1 text-lg font-bold tabular-nums text-charcoal">
+                          {stat.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div className="rounded-xl border border-[#F1E4DF] bg-white p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8585]">
+                        Total Orders Received
+                      </p>
+                      <p className="mt-1 text-lg font-bold tabular-nums text-burgundy">
+                        {detailData.totalOrdersReceived}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#F1E4DF] bg-white p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8585]">
+                        Lifetime Paid Revenue
+                      </p>
+                      <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">
+                        ৳{detailData.lifetimePaidRevenue.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Recent Sales */}
+                <section aria-label="Recent sales">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8B8585]">
+                    Recent Sales (last 5)
+                  </h4>
+                  {detailData.recentSales.length === 0 ? (
+                    <p className="text-sm text-center text-[#8B8585] py-4">No recent sales found.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {detailData.recentSales.map((sale) => (
+                        <div
+                          key={sale.orderId}
+                          className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-[#EFE2DC] bg-white p-3 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono font-semibold text-charcoal">
+                              {sale.orderNumber}
+                            </span>
+                            <span className="text-[#8B8585]">·</span>
+                            <span className="truncate font-medium text-charcoal max-w-[200px]">
+                              {sale.listingTitle}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-right">
+                            <span className="font-semibold text-charcoal text-right">
+                              ৳{sale.amount.toLocaleString("en-IN")} {sale.currency}
+                            </span>
+                            <span className="text-[#8B8585]">Buyer: {sale.buyerName ?? "—"}</span>
+                            <span className="text-[#8B8585]">
+                              {sale.paidAt ? formatDate(sale.paidAt) : "—"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Paginated Listings */}
+                <section aria-label="Seller listings">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8B8585]">
+                      Listings ({detailData.listings.meta.total})
+                    </h4>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-[#8B8585]">
+                        Page {detailData.listings.meta.page} of {detailData.listings.meta.totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={detailLoading || detailData.listings.meta.page <= 1}
+                        onClick={() => loadDetailListingsPage(detailData.listings.meta.page - 1)}
+                        className={cn(
+                          "h-7 rounded-lg border border-[#E8DCD7] bg-white px-2.5 text-xs font-semibold text-charcoal disabled:opacity-45 disabled:cursor-not-allowed",
+                          focusRing,
+                        )}
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={detailLoading || detailData.listings.meta.page >= detailData.listings.meta.totalPages}
+                        onClick={() => setDetailListingsPage(p => p + 1)}
+                        className={cn(
+                          "h-7 rounded-lg border border-[#E8DCD7] bg-white px-2.5 text-xs font-semibold text-charcoal disabled:opacity-45 disabled:cursor-not-allowed",
+                          focusRing,
+                        )}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {detailData.listings.items.map((listing) => (
+                      <div
+                        key={listing.id}
+                        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-[#EFE2DC] bg-white p-3 text-xs"
+                      >
+                        <div className="flex items-center gap-3">
+                          {listing.image ? (
+                            <img
+                              src={listing.image}
+                              alt={listing.title}
+                              className="size-12 shrink-0 rounded-lg object-cover border border-[#EFE2DC]"
+                            />
+                          ) : (
+                            <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-[#EFE2DC] bg-warm-ivory text-burgundy">
+                              <Package className="size-4" aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-charcoal">{listing.title}</p>
+                            <p className="text-xs font-bold text-burgundy">
+                              ৳{listing.price.toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-right">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="sr-only">Views</span>
+                            <Eye className="size-3.5 text-[#8B8585]" aria-hidden="true" />
+                            <span className="text-[#8B8585]">{listing.views}</span>
+                          </span>
+                          <span className="capitalize text-burgundy">{listing.status}</span>
+                          {listing.isFeatured && (
+                            <span className="inline-flex items-center gap-1 text-peach">
+                              <Star className="size-3 fill-current" aria-hidden="true" />
+                              Featured
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
             )}
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -846,7 +1055,7 @@ export function AdminSellersManager() {
             <h3
               id="reject-seller-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Reject Seller Application
             </h3>
@@ -910,7 +1119,7 @@ export function AdminSellersManager() {
             <h3
               id="ban-seller-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Ban Seller
             </h3>

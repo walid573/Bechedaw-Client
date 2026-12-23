@@ -219,7 +219,7 @@ export function AdminSellerApplicationsManager() {
       <header>
         <h1
           className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-          style={{ fontFamily: "var(--font-admin-heading)" }}
+         
         >
           Seller Applications
         </h1>
@@ -235,7 +235,7 @@ export function AdminSellerApplicationsManager() {
             <p className="text-xs font-medium text-[#8B8585]">Total Applications</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.total.toLocaleString()}
             </p>
@@ -244,7 +244,7 @@ export function AdminSellerApplicationsManager() {
             <p className="text-xs font-medium text-[#8B8585]">Pending</p>
             <p
               className="mt-2 text-3xl font-bold text-burgundy"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.pending.toLocaleString()}
             </p>
@@ -253,7 +253,7 @@ export function AdminSellerApplicationsManager() {
             <p className="text-xs font-medium text-[#8B8585]">Approved</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.approved.toLocaleString()}
             </p>
@@ -262,7 +262,7 @@ export function AdminSellerApplicationsManager() {
             <p className="text-xs font-medium text-[#8B8585]">Rejected</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.rejected.toLocaleString()}
             </p>
@@ -465,7 +465,7 @@ export function AdminSellerApplicationsManager() {
                   <h2
                     id="app-review-title"
                     className="text-lg font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     {activeApp.applicant?.name ?? "Seller Application"}
                   </h2>

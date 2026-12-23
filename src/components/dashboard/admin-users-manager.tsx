@@ -17,10 +17,13 @@ import { useAuth } from "@/components/auth-provider"
 import { UserAvatar } from "@/components/user-avatar"
 import {
   fetchAdminUserDetail,
+  fetchAdminUserOrders,
   fetchAdminUsers,
   updateAdminUserBan,
   updateAdminUserRole,
   type AdminUserItem,
+  type AdminUserOrdersResponse,
+  type AdminUserOrderItem,
   type AdminUserRole,
   type AdminUsersCounts,
 } from "@/lib/api/admin"
@@ -112,6 +115,11 @@ export function AdminUsersManager() {
 
   const [selectedUser, setSelectedUser] = React.useState<AdminUserItem | null>(null)
   const [detailLoading, setDetailLoading] = React.useState(false)
+  const [userOrders, setUserOrders] = React.useState<AdminUserOrderItem[]>([])
+  const [userOrdersMeta, setUserOrdersMeta] = React.useState<AdminUserOrdersResponse["meta"] | null>(null)
+  const [userOrdersPage, setUserOrdersPage] = React.useState(1)
+  const [userOrdersLoading, setUserOrdersLoading] = React.useState(false)
+  const [showUserOrders, setShowUserOrders] = React.useState(false)
   const [draftRole, setDraftRole] = React.useState<AdminUserRole>("user")
   const [confirmRoleTarget, setConfirmRoleTarget] = React.useState<{
     user: AdminUserItem
@@ -200,6 +208,7 @@ export function AdminUsersManager() {
   async function handleOpenDetails(item: AdminUserItem) {
     setSelectedUser(item)
     setDraftRole(item.role)
+    setShowUserOrders(false)
     setDetailLoading(true)
     try {
       const fresh = await fetchAdminUserDetail(item.id)
@@ -210,6 +219,29 @@ export function AdminUsersManager() {
     } finally {
       setDetailLoading(false)
     }
+  }
+
+  async function loadUserOrders(userId: string, page: number) {
+    setUserOrdersLoading(true)
+    try {
+      const res = await fetchAdminUserOrders(userId, { page, limit: 8 })
+      setUserOrders(res.items)
+      setUserOrdersMeta(res.meta)
+      setUserOrdersPage(page)
+    } catch (err) {
+      toast.add({
+        title: "Failed to load orders",
+        description: err instanceof Error ? err.message : "Unable to load user orders.",
+        type: "error",
+      })
+    } finally {
+      setUserOrdersLoading(false)
+    }
+  }
+
+  async function handleViewOrders(user: AdminUserItem) {
+    setShowUserOrders(true)
+    await loadUserOrders(user.id, 1)
   }
 
   async function handleConfirmRoleChange() {
@@ -295,7 +327,7 @@ export function AdminUsersManager() {
       <header>
         <h1
           className="text-2xl font-bold tracking-tight text-charcoal sm:text-[28px]"
-          style={{ fontFamily: "var(--font-admin-heading)" }}
+         
         >
           User Management
         </h1>
@@ -311,7 +343,7 @@ export function AdminUsersManager() {
             <p className="text-xs font-medium text-[#8B8585]">Total Users</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.total.toLocaleString()}
             </p>
@@ -320,7 +352,7 @@ export function AdminUsersManager() {
             <p className="text-xs font-medium text-[#8B8585]">Buyers</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.buyers.toLocaleString()}
             </p>
@@ -329,7 +361,7 @@ export function AdminUsersManager() {
             <p className="text-xs font-medium text-[#8B8585]">Sellers</p>
             <p
               className="mt-2 text-3xl font-bold text-burgundy"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.sellers.toLocaleString()}
             </p>
@@ -338,7 +370,7 @@ export function AdminUsersManager() {
             <p className="text-xs font-medium text-[#8B8585]">Administrators</p>
             <p
               className="mt-2 text-3xl font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {counts.admins.toLocaleString()}
             </p>
@@ -627,7 +659,7 @@ export function AdminUsersManager() {
                   <h2
                     id="user-detail-title"
                     className="text-lg font-bold text-charcoal"
-                    style={{ fontFamily: "var(--font-admin-heading)" }}
+                   
                   >
                     {selectedUser.name}
                   </h2>
@@ -739,6 +771,124 @@ export function AdminUsersManager() {
               </p>
             </div>
 
+            <div className="mt-4 rounded-xl border border-[#F3E7E2] bg-white p-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8B8585]">
+                    Order History
+                  </p>
+                  <p className="mt-0.5 text-sm text-charcoal/65">
+                    {selectedUser.role === "seller"
+                      ? "Orders where this user is the seller"
+                      : "Orders placed by this user"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleViewOrders(selectedUser)}
+                  disabled={userOrdersLoading}
+                  className={cn(
+                    "h-9 shrink-0 rounded-lg bg-burgundy px-4 text-xs font-semibold text-white hover:bg-burgundy/90 disabled:cursor-not-allowed disabled:opacity-60",
+                    focusRing,
+                  )}
+                >
+                  {userOrdersLoading ? "Loading…" : showUserOrders ? "Hide Orders" : "View Orders"}
+                </button>
+              </div>
+
+              {showUserOrders && (
+                <div className="mt-4">
+                  {userOrdersLoading ? (
+                    <div className="space-y-3" aria-busy="true">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="animate-pulse rounded-lg border border-[#EFE2DC] bg-warm-ivory/40 p-3 h-16" />
+                      ))}
+                    </div>
+                  ) : userOrders.length === 0 ? (
+                    <p className="text-sm text-center text-[#8B8585] py-6">
+                      No orders found for this user.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        {userOrders.map((order) => (
+                          <div
+                            key={order.id}
+                            className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-[#EFE2DC] bg-white p-3 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-semibold text-charcoal">
+                                {order.orderNumber}
+                              </span>
+                              <span className="text-[#8B8585]">·</span>
+                              <span className="truncate font-medium text-charcoal max-w-[200px]">
+                                {order.listingTitle}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-right">
+                              <span className="font-semibold text-charcoal text-right">
+                                {order.currency} {order.amount.toLocaleString()}
+                              </span>
+                              <span className="text-[#8B8585]">
+                                {order.role === "buyer" ? "Buyer" : "Seller"}
+                              </span>
+                              {order.counterpartyName && (
+                                <span className="text-[#8B8585]">
+                                  vs. {order.counterpartyName}
+                                </span>
+                              )}
+                              <span className="capitalize text-burgundy">
+                                {order.orderStatus}
+                              </span>
+                              {order.paymentStatus && (
+                                <span className="capitalize text-charcoal/75">
+                                  {order.paymentStatus}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {userOrdersMeta && (
+                        <div className="mt-3 flex items-center justify-between">
+                          <p className="text-xs text-[#8B8585]">
+                            Page {userOrdersMeta.page} of {userOrdersMeta.totalPages} —{" "}
+                            {userOrdersMeta.total} order{userOrdersMeta.total === 1 ? "" : "s"}
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={userOrdersPage <= 1 || userOrdersLoading}
+                              onClick={() => loadUserOrders(selectedUser.id, userOrdersPage - 1)}
+                              className={cn(
+                                "h-8 rounded-lg border border-[#E8DCD7] bg-white px-3 text-xs font-semibold text-charcoal disabled:opacity-45 disabled:cursor-not-allowed",
+                                focusRing,
+                              )}
+                            >
+                              Prev
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                userOrdersPage >= userOrdersMeta.totalPages || userOrdersLoading
+                              }
+                              onClick={() => loadUserOrders(selectedUser.id, userOrdersPage + 1)}
+                              className={cn(
+                                "h-8 rounded-lg border border-[#E8DCD7] bg-white px-3 text-xs font-semibold text-charcoal disabled:opacity-45 disabled:cursor-not-allowed",
+                                focusRing,
+                              )}
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               {selectedUser.role === "admin" || isSelf(selectedUser) ? (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8B8585]">
@@ -794,7 +944,7 @@ export function AdminUsersManager() {
             <h3
               id="role-confirm-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               Change User Role?
             </h3>
@@ -877,7 +1027,7 @@ export function AdminUsersManager() {
             <h3
               id="ban-confirm-title"
               className="text-base font-bold text-charcoal"
-              style={{ fontFamily: "var(--font-admin-heading)" }}
+             
             >
               {confirmBanTarget.nextBanned ? "Ban User Account?" : "Unban User Account?"}
             </h3>

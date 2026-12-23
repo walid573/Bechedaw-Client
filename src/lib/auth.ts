@@ -1,14 +1,3 @@
-// Demo-only password for the seeded accounts (matches
-// bechedaw-server/src/scripts/seed-demo-users.ts and satisfies the
-// server-enforced password policy). Never use for real accounts.
-export const DEMO_PASSWORD = "Bechedaw123"
-
-export const DEMO_ACCOUNTS = [
-  { email: "buyer@bechedaw.com", name: "Tasnim Rahman", role: "user" as const, label: "Buyer" },
-  { email: "seller@bechedaw.com", name: "Rafi Ahmed", role: "seller" as const, label: "Seller" },
-  { email: "admin@bechedaw.com", name: "Bechedaw Admin", role: "admin" as const, label: "Admin" },
-] as const
-
 /** Onboarding intent chosen at signup. It is NOT a marketplace role. */
 export type SignupIntent = "buy" | "sell"
 
@@ -101,11 +90,6 @@ export function resolvePostSignupDestination(
   } catch {
     return fallback
   }
-}
-
-export function demoAccountFor(email: string) {
-  const normalized = email.trim().toLowerCase()
-  return DEMO_ACCOUNTS.find((account) => account.email === normalized)
 }
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
