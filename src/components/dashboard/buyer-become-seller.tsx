@@ -94,10 +94,9 @@ export function BuyerBecomeSeller() {
     try {
       const app = await fetchMySellerApplication()
       setApplication(app)
-      if (app?.status === "approved" && user?.role !== "seller") {
-        await refreshProfile()
-      }
-      if (app?.status === "rejected") {
+      if (app?.status === "rejected" || app?.status === "approved") {
+        // Approved here means access was revoked by demotion (this loader only
+        // runs for non-approved sellers), so prefill the reapplication form.
         setValues(sellerApplicationDataFromApplication(app))
       }
     } catch (err) {
@@ -128,10 +127,7 @@ export function BuyerBecomeSeller() {
         if (!active) return
         setLoadError(null)
         setApplication(app)
-        if (app?.status === "approved") {
-          await refreshProfile()
-        }
-        if (app?.status === "rejected") {
+        if (app?.status === "rejected" || app?.status === "approved") {
           setValues(sellerApplicationDataFromApplication(app))
         }
       })
@@ -151,7 +147,7 @@ export function BuyerBecomeSeller() {
     return () => {
       active = false
     }
-  }, [authLoading, canLoadApplication, refreshProfile, router, user])
+  }, [authLoading, canLoadApplication, refreshProfile, router, user?.id])
 
   function setField(field: keyof SellerApplicationData, val: string) {
     setValues((prev) => ({ ...prev, [field]: val }))
@@ -235,7 +231,7 @@ export function BuyerBecomeSeller() {
     )
   }
 
-  if (isApprovedSeller || application?.status === "approved") {
+  if (isApprovedSeller) {
     return (
       <div className="space-y-6">
         <header>
@@ -302,7 +298,9 @@ export function BuyerBecomeSeller() {
     )
   }
 
-  const showForm = !application || (application.status === "rejected" && reapplying)
+  const showForm =
+    !application ||
+    ((application.status === "rejected" || application.status === "approved") && reapplying)
 
   return (
     <div className="space-y-6">
@@ -446,6 +444,67 @@ export function BuyerBecomeSeller() {
                     Open application page
                   </Link>
                 )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Access Revoked Card (approved application, demoted profile) */}
+      {application?.status === "approved" && !reapplying && (
+        <section
+          aria-label="Revoked seller access"
+          className="rounded-2xl border border-[#F1D4CA] bg-white p-6 shadow-xs sm:p-8"
+        >
+          <div className="flex items-start gap-4">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-warm-ivory text-burgundy">
+              <XCircle className="size-6" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="inline-flex items-center rounded-full border border-[#F1D4CA] bg-[#FDF1EC] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-burgundy">
+                Access Revoked
+              </span>
+              <h2 className="mt-2 text-lg font-bold text-charcoal">
+                Your seller access was revoked
+              </h2>
+              <p className="mt-1 text-xs text-[#8B8585]">
+                Submitted on {formatSellerApplicationDate(application.submittedAt)} · Reviewed on{" "}
+                {formatSellerApplicationDate(application.reviewedAt)}
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-charcoal/75">
+                An administrator changed your account back to a buyer account, so you can no
+                longer create listings or use the Seller Dashboard. Your previous application
+                details are saved — update anything you need and reapply to request seller
+                access again.
+              </p>
+              {application.data.businessName && (
+                <p className="mt-3 text-sm text-charcoal">
+                  <span className="text-[#8B8585]">Business Name: </span>
+                  <span className="font-semibold">{application.data.businessName}</span>
+                </p>
+              )}
+
+              <SellerVerificationDocumentPanel
+                application={application}
+                onChange={(verificationDocument) =>
+                  setApplication((current) =>
+                    current ? { ...current, verificationDocument } : current,
+                  )
+                }
+              />
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReapplying(true)}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-2 rounded-lg bg-burgundy px-5 text-xs font-semibold text-white hover:bg-burgundy/90",
+                    focusRing,
+                  )}
+                >
+                  Update &amp; Reapply
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>

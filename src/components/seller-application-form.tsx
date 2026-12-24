@@ -114,7 +114,10 @@ export function SellerApplicationForm() {
         if (app?.status === "approved" && user.role !== "seller") {
           await refreshProfile()
         }
-        if (app?.status === "rejected") {
+        if (app?.status === "rejected" || app?.status === "approved") {
+          // Rejected users reapply from their last answers. An approved
+          // application whose profile is no longer an approved seller was
+          // revoked (admin demotion), so prefill the fresh application too.
           setValues(sellerApplicationDataFromApplication(app))
         } else if (app) {
           setReapplying(false)
@@ -150,7 +153,7 @@ export function SellerApplicationForm() {
     ? 0
     : application?.status === "pending"
       ? 2
-      : application?.status === "approved" || isApprovedSeller
+      : isApprovedSeller
         ? 3
         : application?.status === "rejected"
           ? 4
@@ -300,7 +303,7 @@ export function SellerApplicationForm() {
               Retry
             </button>
           </div>
-        ) : isApprovedSeller || application?.status === "approved" ? (
+        ) : isApprovedSeller ? (
           <div>
             <span className="flex size-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-5" aria-hidden="true" />
@@ -491,6 +494,15 @@ export function SellerApplicationForm() {
               Tell us about your business and what you plan to list on Bechedaw. Our team
               reviews every application manually.
             </p>
+
+            {application?.status === "approved" && !isApprovedSeller && (
+              <div className="mt-4 rounded-xl border border-[#F1D4CA] bg-warm-ivory/60 px-4 py-3 text-xs text-burgundy">
+                Your seller access was revoked by an administrator. Your previous
+                application details are filled in below — update anything you need
+                and submit again to request seller access. Submitting resets your
+                status to <strong>Pending Review</strong>.
+              </div>
+            )}
 
             {reapplying && (
               <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-[#F1D4CA] bg-warm-ivory/60 px-4 py-3 text-xs text-burgundy">

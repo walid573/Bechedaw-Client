@@ -416,7 +416,7 @@ export function AdminPaymentsManager() {
   }
 
     return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Page Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -460,7 +460,7 @@ export function AdminPaymentsManager() {
       {/* Payment Statistics */}
       <section aria-label="Payment statistics">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
+          <div className="min-w-0 rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-[#8B8585]">Total Transactions</p>
               <span className="flex size-8 items-center justify-center rounded-full bg-warm-ivory text-burgundy">
@@ -473,12 +473,12 @@ export function AdminPaymentsManager() {
             >
               {kpis.total}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">
+            <p className="mt-1 break-words text-[11px] text-[#8B8585]">
               {formatBdt(kpis.totalAmount)} processed volume
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
+          <div className="min-w-0 rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-[#8B8585]">Successful Payments</p>
               <span className="flex size-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
@@ -491,13 +491,13 @@ export function AdminPaymentsManager() {
             >
               {kpis.successful}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">
+            <p className="mt-1 break-words text-[11px] text-[#8B8585]">
               {formatBdt(kpis.successfulAmount)} net retained ·{" "}
               {formatBdt(kpis.refundedAmount)} refunded
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
+          <div className="min-w-0 rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-[#8B8585]">Pending Payments</p>
               <span className="flex size-8 items-center justify-center rounded-full bg-amber-50 text-amber-700">
@@ -510,12 +510,12 @@ export function AdminPaymentsManager() {
             >
               {kpis.pending}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">
+            <p className="mt-1 break-words text-[11px] text-[#8B8585]">
               {formatBdt(kpis.pendingAmount)} awaiting confirmation
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
+          <div className="min-w-0 rounded-2xl border border-[#EFE2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-[#8B8585]">Failed Payments</p>
               <span className="flex size-8 items-center justify-center rounded-full bg-red-50 text-red-700">
@@ -528,7 +528,7 @@ export function AdminPaymentsManager() {
             >
               {kpis.failed}
             </p>
-            <p className="mt-1 text-[11px] text-[#8B8585]">
+            <p className="mt-1 break-words text-[11px] text-[#8B8585]">
               {formatBdt(kpis.failedAmount)} declined
             </p>
           </div>
@@ -537,7 +537,7 @@ export function AdminPaymentsManager() {
 
       {/* Status Tabs */}
       <section aria-label="Payment status tabs">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:overflow-x-visible lg:pb-0">
           {STATUS_TABS.map((tab) => {
             const active = isTabActive(tab)
             // Every status tab shows its live count from the backend's
@@ -567,7 +567,7 @@ export function AdminPaymentsManager() {
                 type="button"
                 onClick={() => selectTab(tab)}
                 className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors",
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors",
                   focusRing,
                   active
                     ? "bg-burgundy text-white shadow-sm"
@@ -594,7 +594,7 @@ export function AdminPaymentsManager() {
       {/* Search & Filters */}
       <section aria-label="Search and filter payments">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="relative lg:col-span-4">
+          <div className="relative min-w-0 lg:col-span-4">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#8B8585]"
               aria-hidden="true"
@@ -622,7 +622,7 @@ export function AdminPaymentsManager() {
             }}
             aria-label="Filter by payment status"
             className={cn(
-              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
+              "h-10 w-full min-w-0 rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
               focusRing,
             )}
           >
@@ -642,7 +642,7 @@ export function AdminPaymentsManager() {
             }}
             aria-label="Filter by payment provider"
             className={cn(
-              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
+              "h-10 w-full min-w-0 rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
               focusRing,
             )}
           >
@@ -658,7 +658,7 @@ export function AdminPaymentsManager() {
             }}
             aria-label="Filter by date range"
             className={cn(
-              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
+              "h-10 w-full min-w-0 rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-2",
               focusRing,
             )}
           >
@@ -676,7 +676,7 @@ export function AdminPaymentsManager() {
             }}
             aria-label="Sort payments"
             className={cn(
-              "h-10 w-full rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-1",
+              "h-10 w-full min-w-0 rounded-xl border border-[#EFE2DC] bg-white px-3 text-xs font-medium text-charcoal lg:col-span-1",
               focusRing,
             )}
           >
@@ -704,31 +704,31 @@ export function AdminPaymentsManager() {
         className="rounded-2xl border border-[#F1D4CA] bg-[#FDF7F3] p-5 shadow-[0_2px_10px_-4px_rgba(41,35,38,0.06)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-xl border border-[#F1D4CA] bg-white text-burgundy">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[#F1D4CA] bg-white text-burgundy">
               <ShieldAlert className="size-4" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h2
                 className="text-sm font-bold text-charcoal"
                
               >
                 Manual Review Queue
               </h2>
-              <p className="mt-0.5 text-[11px] text-[#8B8585]">
+              <p className="mt-0.5 break-words text-[11px] text-[#8B8585]">
                 Inspect flagged payments and initiate a full Stripe refund where eligible.
                 Gateway webhooks remain authoritative for refund confirmation.
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center rounded-full border border-[#F1D4CA] bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-burgundy">
+          <span className="inline-flex shrink-0 items-center rounded-full border border-[#F1D4CA] bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-burgundy">
             {reviewPayments.length} flagged
           </span>
         </div>
 
         {reviewPayments.length === 0 ? (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#F1D4CA] bg-white px-4 py-3 text-xs text-[#8B8585]">
-            <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
             No payments currently require manual review.
           </div>
         ) : (
@@ -736,11 +736,11 @@ export function AdminPaymentsManager() {
             {reviewPayments.map((payment) => (
               <div
                 key={payment.id}
-                className="rounded-xl border border-[#F1D4CA] bg-white p-4 shadow-xs"
+                className="min-w-0 rounded-xl border border-[#F1D4CA] bg-white p-4 shadow-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-burgundy">{payment.paymentId}</p>
+                    <p className="break-all text-xs font-bold text-burgundy">{payment.paymentId}</p>
                     <p className="mt-0.5 text-[11px] text-[#8B8585]">
                       Order {payment.order?.orderNumber ?? "—"}
                     </p>
@@ -758,7 +758,7 @@ export function AdminPaymentsManager() {
                     <RefundStatusBadge status={payment.refundStatus} />
                   )}
                 </div>
-                <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-[#8B8585]">
+                <p className="mt-1.5 line-clamp-3 break-words text-[11px] leading-relaxed text-[#8B8585]">
                   {payment.manualReviewReason ?? "Reason not recorded."}
                 </p>
                 <button
@@ -927,7 +927,7 @@ export function AdminPaymentsManager() {
                 <div key={payment.id} className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-burgundy">{payment.paymentId}</p>
+                      <p className="break-all text-xs font-bold text-burgundy">{payment.paymentId}</p>
                       <p className="text-[11px] text-[#8B8585]">Order {payment.order?.orderNumber ?? "—"}</p>
                     </div>
                     <PaymentStatusBadge status={payment.status} />
@@ -952,8 +952,8 @@ export function AdminPaymentsManager() {
                     {payment.refundedAt && <span>Refunded: {formatDate(payment.refundedAt)}</span>}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                    <span className="font-bold text-charcoal">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="min-w-0 break-words font-bold text-charcoal">
                       {formatBdt(payment.amount)}{" "}
                       <span className="font-normal text-[#8B8585]">
                         · {payment.currency} · {formatDate(payment.createdAt)}
@@ -963,7 +963,7 @@ export function AdminPaymentsManager() {
                       type="button"
                       onClick={() => openPaymentDetails(payment)}
                       className={cn(
-                        "inline-flex h-8 items-center rounded-lg border border-[#E8DCD7] bg-white px-3 font-semibold text-charcoal",
+                        "inline-flex h-8 shrink-0 items-center rounded-lg border border-[#E8DCD7] bg-white px-3 font-semibold text-charcoal",
                         focusRing,
                       )}
                     >
@@ -1045,7 +1045,7 @@ export function AdminPaymentsManager() {
           <div
             ref={detailDialogRef}
             tabIndex={-1}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl outline-none"
+            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl outline-none"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1108,7 +1108,7 @@ export function AdminPaymentsManager() {
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[#8B8585]">Transaction ID</dt>
-                  <dd className="truncate font-mono text-[11px] text-charcoal">
+                  <dd className="min-w-0 truncate font-mono text-[11px] text-charcoal">
                     {selectedPayment.transactionId ?? "Not assigned"}
                   </dd>
                 </div>
@@ -1179,7 +1179,7 @@ export function AdminPaymentsManager() {
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[#8B8585]">Stripe Refund ID</dt>
-                  <dd className="truncate font-mono text-[11px] text-charcoal">
+                  <dd className="min-w-0 truncate font-mono text-[11px] text-charcoal">
                     {selectedPayment.refundId ?? "Not assigned"}
                   </dd>
                 </div>
