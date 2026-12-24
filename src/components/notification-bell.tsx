@@ -129,7 +129,6 @@ export function NotificationBell() {
         aria-controls={open ? "notification-dropdown" : undefined}
         className={cn(
           "relative inline-flex size-11 items-center justify-center rounded-full text-charcoal transition-[background-color,scale,transform] duration-100 ease-out hover:bg-warm-ivory active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2",
-          badge ? "ring-2 ring-burgundy" : "",
         )}
       >
         <Bell

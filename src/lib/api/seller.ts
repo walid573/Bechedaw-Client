@@ -302,6 +302,95 @@ export interface SellerOrdersData {
 
 export type SellerOrdersResponse = ApiResponse<SellerOrdersData>
 
+/**
+ * Pagination meta returned by `GET /sellers/me/orders`: page window over the
+ * status/search-filtered set (`total`/`totalPages`) plus unfiltered status
+ * counts and earned total used by the summary cards and filter tabs.
+ */
+export interface SellerOrdersMeta {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  hasNext: boolean
+  counts: Record<SellerOrderStatus, number>
+  earned: number
+}
+
+/** Coerces the envelope `meta` record into a typed `SellerOrdersMeta`. */
+export function parseSellerOrdersMeta(
+  meta: Record<string, unknown> | undefined,
+  fallback: { page: number; limit: number; orders: SellerOrderRow[] },
+): SellerOrdersMeta {
+  const counts = Object.fromEntries(
+    SELLER_ORDER_STATUSES.map((status) => [status, 0]),
+  ) as Record<SellerOrderStatus, number>
+  const rawCounts =
+    meta?.counts && typeof meta.counts === "object"
+      ? (meta.counts as Record<string, unknown>)
+      : null
+  if (rawCounts) {
+    for (const status of SELLER_ORDER_STATUSES) {
+      counts[status] = Number(rawCounts[status] ?? 0) || 0
+    }
+  }
+  const total = Number(meta?.total ?? fallback.orders.length) || 0
+  const limit = Number(meta?.limit ?? fallback.limit) || fallback.limit
+  return {
+    page: Number(meta?.page ?? fallback.page) || fallback.page,
+    limit,
+    total,
+    totalPages: Math.max(1, Number(meta?.totalPages ?? Math.ceil(total / limit)) || 1),
+    hasNext: Boolean(meta?.hasNext),
+    counts,
+    earned: Number(meta?.earned ?? 0) || 0,
+  }
+}
+
+/**
+ * Fetches one page of the signed-in seller's orders through the Next proxy
+ * `GET /api/seller/orders`, which forwards to `GET /api/v1/sellers/me/orders`.
+ */
+export async function fetchSellerOrdersPage(params: {
+  page: number
+  limit: number
+  status?: SellerOrderStatus
+  search?: string
+}): Promise<{ status: number; body: SellerOrdersResponse }> {
+  const qs = new URLSearchParams({
+    page: String(params.page),
+    limit: String(params.limit),
+  })
+  if (params.status) qs.set("status", params.status)
+  if (params.search) qs.set("search", params.search)
+  try {
+    const res = await fetch(`/api/seller/orders?${qs.toString()}`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    })
+    const body = (await res.json().catch(() => null)) as SellerOrdersResponse | null
+    return {
+      status: res.status,
+      body:
+        body ??
+        ({
+          success: false,
+          message: "Request failed.",
+          error: { code: "UNKNOWN_ERROR" },
+        } as SellerOrdersResponse),
+    }
+  } catch {
+    return {
+      status: 0,
+      body: {
+        success: false,
+        message: "Network error while loading orders. Please try again.",
+        error: { code: "NETWORK_ERROR" },
+      },
+    }
+  }
+}
+
 /** Data returned by `POST /orders/:id/confirm` (seller confirms a paid order). */
 export interface ConfirmedOrder {
   id: string

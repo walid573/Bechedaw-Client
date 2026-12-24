@@ -3,10 +3,11 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
   ArrowUpRight,
   Banknote,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   CircleX,
   Clock3,
@@ -18,10 +19,12 @@ import {
   Truck,
   X,
 } from "lucide-react"
-import type {
-  SellerOrderRow,
-  SellerOrdersData,
-  SellerOrderStatus,
+import {
+  fetchSellerOrdersPage,
+  parseSellerOrdersMeta,
+  type SellerOrderRow,
+  type SellerOrdersMeta,
+  type SellerOrderStatus,
 } from "@/lib/api/seller"
 import { formatPrice } from "@/lib/data/listings"
 import { cn } from "@/lib/utils"
@@ -42,6 +45,9 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
+
+/** Matches the Buyer Orders page size; the backend paginates by page/limit. */
+const PAGE_SIZE = 10
 
 const primaryActionClass = cn(
   "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-burgundy px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(112,45,60,0.9)] transition-[background-color,scale] duration-150 ease-out hover:bg-burgundy/90 active:scale-[0.98]",
@@ -141,51 +147,102 @@ function OrderThumbnail({
   )
 }
 
-export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersData["orders"] }) {
-  const router = useRouter()
+export function SellerOrders({
+  orders: initialOrders,
+  meta: initialMeta,
+}: {
+  orders: SellerOrderRow[]
+  meta: SellerOrdersMeta
+}) {
   const [status, setStatus] = React.useState<StatusFilter>("all")
   const [query, setQuery] = React.useState("")
+  const [debouncedQuery, setDebouncedQuery] = React.useState("")
+  const [page, setPage] = React.useState(1)
+  const [orders, setOrders] = React.useState<SellerOrderRow[]>(initialOrders)
+  const [meta, setMeta] = React.useState<SellerOrdersMeta>(initialMeta)
+  const [fetching, setFetching] = React.useState(false)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
+  const [reloadNonce, setReloadNonce] = React.useState(0)
   const [busyOrderId, setBusyOrderId] = React.useState<string | null>(null)
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "error"
     message: string
   } | null>(null)
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const requestIdRef = React.useRef(0)
+  // Key of the page/filter/search combination already rendered from the
+  // server, so mounting does not duplicate the initial request.
+  const loadedKeyRef = React.useRef("1|all||0")
 
-  const orders = initialOrders
+  // Debounce search input; page reset happens in the change handlers.
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [query])
 
-  const statusCounts = React.useMemo(() => {
-    const counts: Record<SellerOrderStatus, number> = {
-      pending: 0,
-      confirmed: 0,
-      shipped: 0,
-      delivered: 0,
-      cancelled: 0,
-      refunded: 0,
-    }
-    for (const order of orders) counts[order.status] += 1
-    return counts
-  }, [orders])
+  React.useEffect(() => {
+    const key = `${page}|${status}|${debouncedQuery}|${reloadNonce}`
+    if (loadedKeyRef.current === key) return
+    loadedKeyRef.current = key
+    const requestId = requestIdRef.current + 1
+    requestIdRef.current = requestId
+    let cancelled = false
+    setFetching(true)
 
-  const stats = React.useMemo(() => {
-    let earned = 0
-    for (const order of orders) {
-      if (
-        order.status === "confirmed" ||
-        order.status === "shipped" ||
-        order.status === "delivered"
-      ) {
-        earned += order.amount
+    void (async () => {
+      try {
+        const res = await fetchSellerOrdersPage({
+          page,
+          limit: PAGE_SIZE,
+          status: status === "all" ? undefined : status,
+          search: debouncedQuery || undefined,
+        })
+        if (cancelled || requestIdRef.current !== requestId) return
+        if (!res.body.success) {
+          setFetchError(res.body.message || "Couldn't load orders. Please try again.")
+          return
+        }
+        const nextMeta = parseSellerOrdersMeta(res.body.meta, {
+          page,
+          limit: PAGE_SIZE,
+          orders: res.body.data.orders,
+        })
+        // The current page may no longer exist (e.g. an action moved the last
+        // row off it); fall back to the last valid page instead of empty.
+        if (nextMeta.total > 0 && page > nextMeta.totalPages) {
+          setPage(nextMeta.totalPages)
+          return
+        }
+        setOrders(res.body.data.orders)
+        setMeta(nextMeta)
+        setFetchError(null)
+      } catch {
+        if (!cancelled && requestIdRef.current === requestId) {
+          setFetchError("Couldn't load orders. Please check your connection and try again.")
+        }
+      } finally {
+        if (!cancelled && requestIdRef.current === requestId) setFetching(false)
       }
+    })()
+
+    return () => {
+      cancelled = true
     }
-    return {
-      total: orders.length,
-      pending: statusCounts.pending,
-      confirmed: statusCounts.confirmed,
-      delivered: statusCounts.delivered,
-      earned,
-    }
-  }, [orders, statusCounts])
+  }, [page, status, debouncedQuery, reloadNonce])
+
+  const statusCounts = meta.counts
+  const overallTotal = React.useMemo(
+    () => Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
+    [statusCounts],
+  )
+
+  const stats = {
+    total: overallTotal,
+    pending: statusCounts.pending,
+    confirmed: statusCounts.confirmed,
+    delivered: statusCounts.delivered,
+    earned: meta.earned,
+  }
 
   const visibleTabs = React.useMemo(
     () =>
@@ -196,22 +253,15 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
     [status, statusCounts],
   )
 
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return orders.filter((order) => {
-      if (status !== "all" && order.status !== status) return false
-      if (!q) return true
-      return `${order.orderNumber} ${order.listing.title} ${order.listing.category ?? ""} ${order.buyer.name}`
-        .toLowerCase()
-        .includes(q)
-    })
-  }, [orders, status, query])
+  // Filtering/searching is server-side; `orders` is already the active page.
+  const filtered = orders
 
   const hasActiveFilters = status !== "all" || query.trim().length > 0
 
   function clearFilters() {
     setStatus("all")
     setQuery("")
+    setPage(1)
     searchInputRef.current?.focus()
   }
 
@@ -258,7 +308,9 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
             ? `${order.orderNumber} confirmed.`
             : `${order.orderNumber} marked as shipped.`,
       })
-      router.refresh()
+      // Refetch the current page (filters preserved); the fetch effect also
+      // steps back if this action emptied the page.
+      setReloadNonce((nonce) => nonce + 1)
     } catch {
       setFeedback({
         tone: "error",
@@ -496,13 +548,16 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
           >
             {visibleTabs.map((tab) => {
               const active = status === tab.value
-              const count = tab.value === "all" ? orders.length : statusCounts[tab.value]
+              const count = tab.value === "all" ? overallTotal : statusCounts[tab.value]
               return (
                 <button
                   key={tab.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setStatus(tab.value)}
+                  onClick={() => {
+                    setStatus(tab.value)
+                    setPage(1)
+                  }}
                   className={cn(
                     "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-[background-color,color,box-shadow,scale] duration-150 ease-out active:scale-[0.98]",
                     focusRing,
@@ -538,7 +593,10 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
               id="order-search"
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPage(1)
+              }}
               placeholder="Search order, item, buyer…"
               autoComplete="off"
               className="h-10 w-full rounded-xl border border-burgundy/10 bg-warm-ivory/50 pl-9 pr-9 text-sm text-charcoal outline-none transition-colors duration-150 placeholder:text-charcoal/40 hover:border-burgundy/20 focus:border-burgundy/40 focus:bg-white focus:ring-2 focus:ring-burgundy/10 [&::-webkit-search-cancel-button]:appearance-none"
@@ -548,6 +606,7 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
                 type="button"
                 onClick={() => {
                   setQuery("")
+                  setPage(1)
                   searchInputRef.current?.focus()
                 }}
                 aria-label="Clear search"
@@ -567,7 +626,13 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
         <p role="status" aria-live="polite" className="text-xs font-medium text-charcoal/55">
           Showing <span className="font-semibold text-charcoal">{filtered.length}</span> of{" "}
-          {orders.length} {orders.length === 1 ? "order" : "orders"}
+          {meta.total} {meta.total === 1 ? "order" : "orders"}
+          {fetching && (
+            <span className="ml-2 inline-flex items-center gap-1.5 text-charcoal/45">
+              <RefreshCw className="size-3 animate-spin" aria-hidden="true" />
+              Loading…
+            </span>
+          )}
         </p>
         {hasActiveFilters && (
           <button
@@ -583,6 +648,26 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
         )}
       </div>
 
+      {/* Fetch error (previous page stays visible underneath) */}
+      {fetchError && !fetching && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-burgundy/20 bg-burgundy/5 px-3.5 py-3 text-sm text-burgundy"
+        >
+          <p className="min-w-0 flex-1 font-medium leading-6">
+            Couldn&apos;t load orders. {fetchError}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((nonce) => nonce + 1)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-burgundy/20 bg-white px-3 text-xs font-semibold text-burgundy transition-colors hover:bg-warm-ivory"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Orders list / empty states — stable height keeps pagination and the footer put */}
       <div className={DASHBOARD_DATA_MIN_HEIGHT}>
       {filtered.length === 0 ? (
@@ -591,21 +676,21 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
             className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-warm-ivory text-burgundy"
             aria-hidden="true"
           >
-            {orders.length === 0 ? (
+            {overallTotal === 0 ? (
               <ShoppingBag className="size-5" />
             ) : (
               <SearchX className="size-5" />
             )}
           </span>
           <h2 className="mt-4 text-base font-semibold tracking-tight text-charcoal">
-            {orders.length === 0 ? "No orders yet" : "No orders match your filters"}
+            {overallTotal === 0 ? "No orders yet" : "No orders match your filters"}
           </h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-charcoal/55">
-            {orders.length === 0
+            {overallTotal === 0
               ? "When a buyer places an order on one of your listings, it will show up here."
-              : `Try a different search or clear the filters to see all ${orders.length} ${orders.length === 1 ? "order" : "orders"}.`}
+              : `Try a different search or clear the filters to see all ${overallTotal} ${overallTotal === 1 ? "order" : "orders"}.`}
           </p>
-          {orders.length === 0 ? (
+          {overallTotal === 0 ? (
             <Link href="/dashboard/seller/listings" className={cn(primaryActionClass, "mt-5")}>
               <Package className="size-4" aria-hidden="true" />
               View my listings
@@ -763,6 +848,45 @@ export function SellerOrders({ orders: initialOrders }: { orders: SellerOrdersDa
         </div>
       )}
       </div>
+
+      {/* Pagination */}
+      {overallTotal > 0 && (
+        <nav
+          aria-label="Orders pagination"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-burgundy/10 bg-white px-4 py-3 text-xs text-charcoal/60"
+        >
+          <span>
+            Page <strong className="text-charcoal">{meta.page}</strong> of{" "}
+            <strong className="text-charcoal">{meta.totalPages}</strong> ({meta.total} total)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1 || fetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg border border-burgundy/10 bg-white px-3 font-semibold text-charcoal transition-colors hover:bg-warm-ivory disabled:cursor-not-allowed disabled:opacity-45",
+                focusRing,
+              )}
+            >
+              <ChevronLeft className="size-3.5" aria-hidden="true" />
+              Prev
+            </button>
+            <button
+              type="button"
+              disabled={!meta.hasNext || fetching}
+              onClick={() => setPage((p) => p + 1)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg border border-burgundy/10 bg-white px-3 font-semibold text-charcoal transition-colors hover:bg-warm-ivory disabled:cursor-not-allowed disabled:opacity-45",
+                focusRing,
+              )}
+            >
+              Next
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+      )}
 
       {/* Small footnote for seller clarity */}
       <p className="flex items-start gap-1.5 text-xs leading-5 text-charcoal/45">
