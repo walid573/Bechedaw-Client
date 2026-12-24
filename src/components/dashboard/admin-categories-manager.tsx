@@ -400,7 +400,7 @@ export function AdminCategoriesManager() {
               }}
               className={cn(fieldClass, "h-10 w-44 appearance-none")}
             >
-              <option value="name_asc">Name (A → Z)</option>
+              <option value="name_asc">Name (A to Z)</option>
               <option value="newest">Newest first</option>
             </select>
             <button

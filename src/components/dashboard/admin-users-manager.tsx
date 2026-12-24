@@ -672,7 +672,7 @@ export function AdminUsersManager() {
           aria-modal="true"
           aria-labelledby="user-detail-title"
         >
-          <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#EFE2DC] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <UserAvatar
@@ -861,7 +861,7 @@ export function AdminUsersManager() {
                     </p>
                   ) : (
                     <>
-                      <div className="max-h-[40vh] scrollbar-none space-y-2 overflow-y-auto">
+                      <div className="max-h-[30dvh] scrollbar-none space-y-2 overflow-y-auto sm:max-h-[40dvh]">
                         {userOrders.map((order) => (
                           <div
                             key={order.id}

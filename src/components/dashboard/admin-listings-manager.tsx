@@ -592,6 +592,12 @@ export function AdminListingsManager() {
                             )}
                             {item.status === "active" && (
                               <AlertDialog>
+                                {/* AlertDialogContent must be a SIBLING of the
+                                    trigger, not its child: Base UI merges the
+                                    render element's own children over the
+                                    component's children, so a dialog nested
+                                    inside the trigger is silently dropped and
+                                    the confirmation never opens. */}
                                 <AlertDialogTrigger
                                   render={
                                     <button
@@ -606,8 +612,8 @@ export function AdminListingsManager() {
                                       Remove
                                     </button>
                                   }
-                                >
-                                  <AlertDialogContent>
+                                />
+                                <AlertDialogContent>
                                     <AlertDialogHeader>
                                       <AlertDialogTitle>Remove this active listing?</AlertDialogTitle>
                                       <AlertDialogDescription>
@@ -624,10 +630,9 @@ export function AdminListingsManager() {
                                         className="bg-red-700 text-white hover:bg-red-800 disabled:opacity-50"
                                       >
                                         {submitting ? "Removing..." : "Confirm Remove"}
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialogTrigger>
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
                               </AlertDialog>
                             )}
                             <button
@@ -719,6 +724,8 @@ export function AdminListingsManager() {
                       )}
                       {item.status === "active" && (
                         <AlertDialog>
+                          {/* Sibling, not child — see the desktop note above:
+                              nesting inside the trigger drops the dialog. */}
                           <AlertDialogTrigger
                             render={
                               <button
@@ -733,8 +740,8 @@ export function AdminListingsManager() {
                                 Remove
                               </button>
                             }
-                          >
-                            <AlertDialogContent>
+                          />
+                          <AlertDialogContent>
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Remove this active listing?</AlertDialogTitle>
                                 <AlertDialogDescription>
@@ -754,7 +761,6 @@ export function AdminListingsManager() {
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
-                          </AlertDialogTrigger>
                         </AlertDialog>
                       )}
                       <button

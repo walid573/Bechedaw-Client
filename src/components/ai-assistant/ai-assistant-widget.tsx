@@ -56,6 +56,41 @@ export default function AiAssistantWidget() {
     scrollToBottom()
   }, [messages])
 
+  // Tracks narrow viewports so the panel adapts (input font size, placeholder
+  // length) without touching the desktop layout.
+  const [isCompact, setIsCompact] = React.useState(false)
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)")
+    const update = () => setIsCompact(mq.matches)
+    update()
+    mq.addEventListener("change", update)
+    return () => mq.removeEventListener("change", update)
+  }, [])
+
+  // iOS Safari keeps 100dvh at the full layout-viewport height when the
+  // keyboard opens, so a bottom-fixed panel would end up behind it. Track the
+  // visual viewport and lift the panel above the keyboard instead.
+  const [keyboardHeight, setKeyboardHeight] = React.useState(0)
+
+  React.useEffect(() => {
+    const visualViewport = window.visualViewport
+    if (!visualViewport) return
+    const update = () => {
+      const keyboard =
+        window.innerHeight - visualViewport.height - visualViewport.offsetTop
+      // Threshold ignores small changes from toolbar show/hide.
+      setKeyboardHeight(keyboard > 150 ? Math.round(keyboard) : 0)
+    }
+    update()
+    visualViewport.addEventListener("resize", update)
+    visualViewport.addEventListener("scroll", update)
+    return () => {
+      visualViewport.removeEventListener("resize", update)
+      visualViewport.removeEventListener("scroll", update)
+    }
+  }, [])
+
   const runRequest = async (request: PendingRequest) => {
     if (sendingRef.current) return
 
@@ -67,11 +102,8 @@ export default function AiAssistantWidget() {
     try {
       const response = await askAssistant(request)
       if (response.success) {
-        // Clear the draft only after a successful response. Keep any newer
-        // text the user typed while waiting.
-        setInput((current) =>
-          current.trim() === request.message ? "" : current,
-        )
+        // The draft was already cleared on submit. Never touch the input here,
+        // so a newer draft the user typed while waiting is preserved.
         setPendingRequest((current) => (current === request ? null : current))
         setMessages((prev) => [
           ...prev,
@@ -92,6 +124,13 @@ export default function AiAssistantWidget() {
       const message =
         err instanceof Error ? err.message : "Something went wrong."
       setError(message)
+      // The submitted text is still in the chat history and retryable via
+      // "Try again"; also hand it back to the input so it can be edited and
+      // resent. Only restore into an empty input, so a newer draft the user
+      // typed while waiting is never clobbered.
+      setInput((current) =>
+        current.trim().length === 0 ? request.message : current,
+      )
     } finally {
       sendingRef.current = false
       setLoading(false)
@@ -112,9 +151,13 @@ export default function AiAssistantWidget() {
         })),
     }
 
-    // Append the user's message once. Retries reuse this pending request
-    // instead of adding a duplicate bubble, and keep the draft until success.
+    // Append the user's message once, then clear the input immediately — the
+    // submitted text must not linger while the assistant is generating.
+    // Retries reuse this pending request instead of adding a duplicate bubble.
     setMessages((prev) => [...prev, { role: "user", content: text }])
+    // Only clear when the text came from the input: suggestion buttons send
+    // their own prompt and must not erase an unrelated draft.
+    if (prompt === undefined) setInput("")
     setPendingRequest(request)
     await runRequest(request)
   }
@@ -127,7 +170,14 @@ export default function AiAssistantWidget() {
   const toggleOpen = () => setIsOpen((prev) => !prev)
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 max-md:bottom-[calc(12px+env(safe-area-inset-bottom))] max-md:right-3">
+    <div
+      className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 max-md:bottom-[calc(12px+env(safe-area-inset-bottom))] max-md:right-3"
+      style={
+        keyboardHeight > 0 && isCompact
+          ? { bottom: `calc(12px + env(safe-area-inset-bottom) + ${keyboardHeight}px)` }
+          : undefined
+      }
+    >
       {/* Closed state launcher */}
       {!isOpen && (
         <button
@@ -151,6 +201,11 @@ export default function AiAssistantWidget() {
               "flex h-[560px] max-h-[calc(100dvh-100px)] w-[390px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-burgundy/20 bg-white shadow-xl animate-slide-up",
               "max-md:h-[min(560px,calc(100dvh-100px))] max-md:w-[calc(100vw-24px)] max-md:max-w-none",
             )}
+            style={
+              keyboardHeight > 0
+                ? { maxHeight: `calc(100dvh - ${keyboardHeight + 24}px)` }
+                : undefined
+            }
           >
             {/* Header */}
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-burgundy/10 bg-white px-4">
@@ -194,7 +249,7 @@ export default function AiAssistantWidget() {
                       <button
                         key={i}
                         onClick={() => handleSend(prompt)}
-                        className="text-left px-3 py-2 rounded-lg border border-burgundy/20 bg-white text-sm text-charcoal/70 hover:bg-burgundy/5 hover:border-burgundy/30 transition-colors min-w-fit"
+                        className="text-left max-w-full px-3 py-2 rounded-lg border border-burgundy/20 bg-white text-sm text-charcoal/70 hover:bg-burgundy/5 hover:border-burgundy/30 transition-colors"
                       >
                         {prompt}
                       </button>
@@ -220,7 +275,7 @@ export default function AiAssistantWidget() {
                   )}
                   <div
                     className={cn(
-                      "rounded-xl px-3 py-2.5 text-sm leading-relaxed max-w-[85%] break-words shadow-sm",
+                      "rounded-xl px-3 py-2.5 text-sm leading-relaxed max-w-[85%] min-w-0 break-words shadow-sm",
                       message.role === "user"
                         ? "bg-burgundy text-white rounded-tr-sm"
                         : "bg-white border border-burgundy/10 rounded-tl-sm text-charcoal",
@@ -252,7 +307,7 @@ export default function AiAssistantWidget() {
                                 ৳{listing.price.toLocaleString()}
                               </p>
                             </div>
-                            <span className="text-[10px] font-medium text-charcoal/60 bg-charcoal/5 px-1.5 py-0.5 rounded">
+                            <span className="shrink-0 text-[10px] font-medium text-charcoal/60 bg-charcoal/5 px-1.5 py-0.5 rounded">
                               {formatConditionLabel(listing.condition)}
                             </span>
                           </a>
@@ -332,11 +387,19 @@ export default function AiAssistantWidget() {
                       void handleSend()
                     }
                   }}
-                  placeholder="Ask about phones, desks, headphones…"
+                  placeholder={
+                    isCompact
+                      ? "Ask anything…"
+                      : "Ask about phones, desks, headphones…"
+                  }
                   rows={1}
                   maxLength={1000}
                   className={cn(
-                    "min-h-[44px] max-h-[120px] flex-1 resize-none rounded-lg border border-burgundy/10 bg-white px-3 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/40 focus:ring-2 focus:ring-burgundy/10",
+                    "min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none rounded-lg border border-burgundy/10 bg-white px-3 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-charcoal/40 focus:border-burgundy/40 focus:ring-2 focus:ring-burgundy/10",
+                    // iOS Safari auto-zooms the page when focusing inputs
+                    // smaller than 16px, which pushed the fixed panel past the
+                    // right edge of the visual viewport on phones.
+                    "max-md:text-base",
                   )}
                   aria-label="Ask the assistant"
                 />
@@ -344,7 +407,7 @@ export default function AiAssistantWidget() {
                   type="submit"
                   disabled={loading || !input.trim()}
                   className={cn(
-                    "relative flex-shrink-0 rounded-lg bg-burgundy px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-burgundy/90 disabled:cursor-not-allowed disabled:opacity-50",
+                    "relative shrink-0 rounded-lg bg-burgundy px-3.5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-burgundy/90 disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                   aria-label="Send message"
                 >
